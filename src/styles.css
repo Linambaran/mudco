@@ -125,10 +125,11 @@ p { margin: 4px 0; }
 
 /* Home (landing) */
 .hero { background: #fff; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
-.hero img { width: 100%; height: 200px; object-fit: cover; display: block; }
+.hero img { width: 100%; height: auto; display: block; }
 .hero-txt { padding: 16px; display: grid; gap: 6px; } .hero-txt p { margin: 0; font-size: 14px; line-height: 1.5; }
 .how-h { margin: 24px 0 10px; }
 .how { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .how li { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
 .how-n { width: 30px; height: 30px; border-radius: 50%; background: var(--brown); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
 .how b { display: block; } .how small { font-size: 13px; }
+.sticker svg { display: block; width: 100%; max-width: 320px; margin: 0 auto 12px; }

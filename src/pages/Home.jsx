@@ -1,7 +1,7 @@
 // Public landing page. Customer ordering must start from the unique QR token printed for a table.
 import { Link } from '../router.jsx';
 import { Logo } from '../ui.jsx';
-import scanGuide from '../assets/scan-guide.svg';
+import scanGuide from '../assets/scan-guide.jpg';
 
 const STEPS = [
   ['Pindai QR', 'Scan QR code yang ada di meja Anda.'],

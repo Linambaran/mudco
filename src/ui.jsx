@@ -10,6 +10,7 @@ export const OWNER_NAV = [
   { to: '/pemilik/dashboard', icon: 'chart', label: 'Laporan' },
   { to: '/pemilik/dashboard?tab=menu', icon: 'grid', label: 'Menu' },
   { to: '/pemilik/stok', icon: 'box', label: 'Stok' },
+  { to: '/pemilik/meja', icon: 'qr', label: 'Meja' },
 ];
 
 // ---------- icons ----------
@@ -27,6 +28,7 @@ const P = {
   box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
   coffee: 'M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5zM17 10h2a2 2 0 010 4h-2M8 2v3M12 2v3',
   alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v6h-4M14 18v2',
 };
 export const Icon = ({ n, size = 20 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]} /></svg>

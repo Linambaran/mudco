@@ -2,8 +2,10 @@
 import QRCode from 'qrcode';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { stickerSvg } from '../src/sticker.js';
 
-const BASE_URL = 'https://mudco.vercel.app';
+// Domain printed into the QR. Override per run:  BASE_URL=https://other.example npm run qr
+const BASE_URL = (process.env.BASE_URL || 'https://mudco.vercel.app').replace(/\/$/, '');
 
 const tables = [
   { number: 1, token: 'mud-e3e3d1bc1bf4' },
@@ -43,7 +45,9 @@ for (const table of tables) {
     }
   );
 
+  await fs.writeFile(path.join(output, `sticker-${table.number}.svg`), stickerSvg(url, table.number));
+
   console.log(`Generated Table ${table.number}: ${url}`);
 }
 
-console.log(`\n10 QR codes saved in: ${output}`);
+console.log(`\n${tables.length} QR codes + stickers saved in: ${output}`);

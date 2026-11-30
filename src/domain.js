@@ -171,7 +171,7 @@ export class Pesanan {
   #dibuat = Date.now(); #diperbarui = this.#dibuat; #dibayar = null; #notifTerkirim = false;
 
   constructor({ id, number, tableNumber, paymentMethod }, katalog = null) {
-    if (!(Number.isInteger(tableNumber) && tableNumber >= 1 && tableNumber <= 10)) throw new ApiError('ERR-VAL-05');
+    if (!(Number.isInteger(tableNumber) && tableNumber >= 1)) throw new ApiError('ERR-VAL-05');
     if (!['QRIS', 'TUNAI'].includes(paymentMethod)) throw new ApiError('ERR-VAL-06');
     this.#id = id; this.#nomor = number; this.#meja = tableNumber; this.#metode = paymentMethod; this.#katalog = katalog;
   }
@@ -298,7 +298,7 @@ export class Barista extends Pengguna {
 }
 export class Pemilik extends Pengguna {
   get role() { return 'PEMILIK'; } // OVERRIDING
-  hakAkses() { return ['manageMenu', 'manageStock', 'viewReport']; } // OVERRIDING
+  hakAkses() { return ['manageMenu', 'manageStock', 'manageTables', 'viewReport']; } // OVERRIDING
 }
 
 // ======================================================================

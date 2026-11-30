@@ -953,6 +953,54 @@ export async function addStock({ ingredientId, changeType, quantity, reason }) {
   };
 }
 
+// ---------- tables (owner) ----------
+async function outletAreaIds() {
+  const { outletId } = await getContext();
+  const { data, error } = await supabase.from('area_outlet').select('area_id').eq('outlet_id', outletId).order('area_id');
+  if (error) throw toApiError(error);
+  if (!data?.length) throw new ApiError('ERR-REQ-02', 'Area outlet belum ada');
+  return data.map(a => a.area_id);
+}
+
+export async function listTables() {
+  need('manageTables');
+  const areas = await outletAreaIds();
+  const { data, error } = await supabase
+    .from('meja')
+    .select('meja_id, nomor_meja, kode_qr, kapasitas, status_meja')
+    .in('area_id', areas)
+    .order('nomor_meja');
+  if (error) throw toApiError(error);
+  return data.map(r => ({ id: r.meja_id, number: Number(r.nomor_meja), qrCode: r.kode_qr, capacity: r.kapasitas, active: r.status_meja !== 'NONAKTIF' }));
+}
+
+// Adds `count` tables numbered after the current highest one, each with a random kode_qr (same format as seed.sql).
+export async function addTables(count) {
+  need('manageTables');
+  const n = Number(count);
+  if (!Number.isInteger(n) || n < 1 || n > 50) throw new ApiError('ERR-VAL-13');
+  const areas = await outletAreaIds();
+  const { data: last, error: lastErr } = await supabase
+    .from('meja').select('nomor_meja').in('area_id', areas).order('nomor_meja', { ascending: false }).limit(1);
+  if (lastErr) throw toApiError(lastErr);
+  const start = Number(last?.[0]?.nomor_meja ?? 0) + 1;
+  const rows = Array.from({ length: n }, (_, i) => ({
+    area_id: areas[0], // ponytail: first area only; add an area picker when an outlet has several areas
+    nomor_meja: start + i,
+    kode_qr: 'mud-' + [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, '0')).join(''),
+    kapasitas: 4,
+  }));
+  const { error } = await supabase.from('meja').insert(rows);
+  if (error) throw toApiError(error);
+}
+
+// Deactivate, never delete: old orders keep pointing at the table. cari_meja / buat_pesanan reject NONAKTIF.
+export async function setTableActive(id, active) {
+  need('manageTables');
+  const { error } = await supabase.from('meja').update({ status_meja: active ? 'TERSEDIA' : 'NONAKTIF' }).eq('meja_id', id);
+  if (error) throw toApiError(error);
+}
+
 // ---------- report (BR-43) ----------
 export async function getReport(from, to) {
   need('viewReport');

@@ -11,6 +11,7 @@ import Kasir from './pages/Kasir.jsx';
 import Barista from './pages/Barista.jsx';
 import Owner from './pages/Owner.jsx';
 import Stok from './pages/Stok.jsx';
+import Meja from './pages/Meja.jsx';
 
 // [path, page, required role] — QR validity is checked by the cari_meja RPC
 const routes = [
@@ -23,6 +24,7 @@ const routes = [
   ['/barista/antrian', Barista, 'BARISTA'],
   ['/pemilik/dashboard', Owner, 'PEMILIK'],
   ['/pemilik/stok', Stok, 'PEMILIK'],
+  ['/pemilik/meja', Meja, 'PEMILIK'],
 ];
 
 function Redirect({ to, msg }) {

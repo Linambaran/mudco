@@ -30,7 +30,7 @@ const americano = menus.find(m => m.name === 'Americano');
 const cheesecake = menus.find(m => m.name === 'Cheesecake'); // seeded as Habis
 const o0 = { tableNumber: 3, paymentMethod: 'TUNAI', items: [{ menuId: americano.id, quantity: 2 }] };
 await fails(() => api.createOrder({ ...o0, items: [] }), 'ERR-VAL-03');
-await fails(() => api.createOrder({ ...o0, tableNumber: 11 }), 'ERR-VAL-05');
+await fails(() => api.createOrder({ ...o0, tableNumber: 0 }), 'ERR-VAL-05');
 await fails(() => api.createOrder({ ...o0, paymentMethod: '' }), 'ERR-VAL-06');
 await fails(() => api.createOrder({ ...o0, items: [{ menuId: americano.id, quantity: 21 }] }), 'ERR-VAL-02');
 await fails(() => api.createOrder({ ...o0, items: [{ menuId: cheesecake.id, quantity: 1 }] }), 'ERR-VAL-04');

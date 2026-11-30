@@ -10,7 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "node scripts/check.mjs",
-    "demo": "node scripts/oop-demo.mjs"
+    "demo": "node scripts/oop-demo.mjs",
+    "qr": "node scripts/generate-qr.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
