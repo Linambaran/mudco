@@ -1,8 +1,11 @@
 // SCR-01 Halaman Menu Pembeli — /order/:tableId
 import { useState } from 'react';
 import { Link } from '../router.jsx';
-import { getCustomerMenu } from '../api.supabase.js';
 import { Icon, Logo, State, rp, useCart, useLive } from '../ui.jsx';
+import {
+  getCustomerMenu,
+  getMenuImageUrl
+} from '../api.supabase.js';
 
 const initials = n => n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
@@ -36,7 +39,9 @@ export default function Menu({ tableId }) {
             return (
               <div key={m.id} className={'card menu' + (m.isAvailable ? '' : ' off')}>
                 <div className="thumb">
-                  {m.imageUrl ? <img src={m.imageUrl} alt={m.name} /> : initials(m.name)}
+                  {m.imagePath
+                    ? <img src={getMenuImageUrl(m.imagePath)} alt={m.name} />
+                    : initials(m.name)}
                   <button className="plus" disabled={!m.isAvailable} aria-label={'Tambah ' + m.name} onClick={() => setQty(m.id, n + 1)}><Icon n="plus" size={16} /></button>
                 </div>
                 <b>{m.name}</b>

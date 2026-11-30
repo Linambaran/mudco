@@ -1,8 +1,30 @@
 // SCR-06 Dashboard & Manajemen Menu Pemilik — /pemilik/dashboard (?tab=menu)
-import { useState } from 'react';
-import { deleteMenu, getMenus, getReport, saveMenu, setActive, setAvailable } from '../api.supabase.js';
+import { useEffect, useState } from 'react';
 import { useLocation } from '../router.jsx';
-import { Badge, Field, Icon, Modal, OWNER_NAV, Staff, State, act, rp, toast, useLive } from '../ui.jsx';
+
+import {
+  deleteMenu,
+  getMenus,
+  getReport,
+  getMenuImageUrl,
+  saveMenu,
+  setActive,
+  setAvailable,
+} from '../api.supabase.js';
+
+import {
+  Staff,
+  OWNER_NAV,
+  useLive,
+  State,
+  Field,
+  Icon,
+  Badge,
+  rp,
+  act,
+  toast,
+  Modal,
+} from '../ui.jsx';
 
 export default function Owner() {
   const menu = new URLSearchParams(useLocation().split('?')[1]).get('tab') === 'menu';
@@ -50,41 +72,235 @@ function Report() {
 function MenuTab() {
   const q = useLive(() => getMenus({ all: true }));
   const [edit, setEdit] = useState(null);
+
   return <>
-    <button className="btn green" onClick={() => setEdit({ name: '', category: '', price: '', costPrice: '', imageUrl: '' })}><Icon n="plus" size={16} /> Tambah Menu</button>
-    <State q={q}>{menus => <div className="list" style={{ marginTop: 12 }}>{menus.map(m => (
-      <div key={m.id} className={'card row between' + (m.isActive ? '' : ' off')}>
-        <div><b>{m.name}</b> {!m.isActive && <Badge s="GAGAL">Nonaktif</Badge>}
-          <div className="muted">{m.category} · {rp(m.price)} · HPP {rp(m.costPrice)}</div></div>
-        <div className="row">
-          <label className="row" title="Tersedia / Habis">
-            <span className={'switch'}><input type="checkbox" checked={m.isAvailable} onChange={e => act(() => setAvailable(m.id, e.target.checked))} aria-label={'Tersedia ' + m.name} /><span /></span>
-            <small className={m.isAvailable ? 't-ok' : 't-no'}>{m.isAvailable ? 'Tersedia' : 'Habis'}</small>
-          </label>
-          <button className="btn sm ghost" onClick={() => setEdit(m)}>Ubah</button>
-        </div>
-      </div>))}</div>}</State>
-    {edit && <MenuForm init={edit} onClose={() => setEdit(null)} />}
+    <button
+      className="btn green"
+      onClick={() => setEdit({
+        name: '',
+        category: '',
+        price: '',
+        costPrice: '',
+        imagePath: '',
+      })}
+    >
+      <Icon n="plus" size={16} /> Tambah Menu
+    </button>
+
+    <State q={q}>
+      {menus => <div className="list" style={{ marginTop: 12 }}>
+        {menus.map(m => (
+          <div
+            key={m.id}
+            className={'card row between' + (m.isActive ? '' : ' off')}
+          >
+            <div>
+              <b>{m.name}</b>
+              {!m.isActive && <Badge s="GAGAL">Nonaktif</Badge>}
+              <div className="muted">
+                {m.category} · {rp(m.price)} · HPP {rp(m.costPrice)}
+              </div>
+            </div>
+
+            <div className="row">
+              <label className="row" title="Tersedia / Habis">
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    checked={m.isAvailable}
+                    onChange={e => act(() => setAvailable(m.id, e.target.checked))}
+                    aria-label={'Tersedia ' + m.name}
+                  />
+                  <span />
+                </span>
+                <small className={m.isAvailable ? 't-ok' : 't-no'}>
+                  {m.isAvailable ? 'Tersedia' : 'Habis'}
+                </small>
+              </label>
+
+              <button
+                className="btn sm ghost"
+                onClick={() => setEdit(m)}
+              >
+                Ubah
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>}
+    </State>
+
+    {edit && (
+      <MenuForm
+        init={edit}
+        onClose={() => setEdit(null)}
+      />
+    )}
   </>;
 }
 
 function MenuForm({ init, onClose }) {
   const [f, setF] = useState(init);
   const [bad, setBad] = useState([]);
-  const set = k => e => setF({ ...f, [k]: e.target.value });
-  const run = async fn => { try { await fn(); onClose(); } catch (e) { setBad(e.fields || []); toast(e.message); } };
+  const [imageFile, setImageFile] = useState(null);
+  const [preview, setPreview] = useState('');
+
+  // Create and clean up the local image preview URL
+  useEffect(() => {
+    if (!imageFile) {
+      setPreview('');
+      return;
+    }
+
+    const url = URL.createObjectURL(imageFile);
+    setPreview(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
+
+  const set = k => e => {
+    setF({ ...f, [k]: e.target.value });
+  };
+
+  const handleImageChange = e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      toast('Format gambar harus JPG, PNG, atau WEBP');
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast('Ukuran gambar maksimal 5 MB');
+      e.target.value = '';
+      return;
+    }
+
+    setImageFile(file);
+  };
+
+  const run = async fn => {
+    try {
+      await fn();
+      onClose();
+    } catch (e) {
+      setBad(e.fields || []);
+      toast(e.message);
+    }
+  };
+
   return (
-    <Modal title={f.id ? 'Ubah Menu' : 'Tambah Menu'} onClose={onClose}>
-      <form className="list" onSubmit={e => { e.preventDefault(); run(() => saveMenu(f)); }}>
-        <Field label="Nama Menu (3–100 karakter)" bad={bad.includes('name')}><input value={f.name} onChange={set('name')} /></Field>
-        <Field label="Kategori" bad={bad.includes('category')}><input value={f.category} onChange={set('category')} /></Field>
-        <Field label="Harga Jual (> 0)" bad={bad.includes('price')}><input type="number" min="0" value={f.price} onChange={set('price')} /></Field>
-        <Field label="HPP / Harga Pokok (≥ 0)" bad={bad.includes('costPrice')}><input type="number" min="0" value={f.costPrice} onChange={set('costPrice')} /></Field>
-        <Field label="URL Gambar (opsional)"><input value={f.imageUrl} onChange={set('imageUrl')} /></Field>
-        <button className="btn green">Simpan Perubahan</button>
+    <Modal
+      title={f.id ? 'Ubah Menu' : 'Tambah Menu'}
+      onClose={onClose}
+    >
+      <form
+        className="list"
+        onSubmit={e => {
+          e.preventDefault();
+          run(() => saveMenu({ ...f, imageFile }));
+        }}
+      >
+        <Field
+          label="Nama Menu (3–100 karakter)"
+          bad={bad.includes('name')}
+        >
+          <input
+            value={f.name}
+            onChange={set('name')}
+          />
+        </Field>
+
+        <Field
+          label="Kategori"
+          bad={bad.includes('category')}
+        >
+          <input
+            value={f.category}
+            onChange={set('category')}
+          />
+        </Field>
+
+        <Field
+          label="Harga Jual (> 0)"
+          bad={bad.includes('price')}
+        >
+          <input
+            type="number"
+            min="0"
+            value={f.price}
+            onChange={set('price')}
+          />
+        </Field>
+
+        <Field
+          label="HPP / Harga Pokok (≥ 0)"
+          bad={bad.includes('costPrice')}
+        >
+          <input
+            type="number"
+            min="0"
+            value={f.costPrice}
+            onChange={set('costPrice')}
+          />
+        </Field>
+
+        <Field label="Foto Menu (opsional)">
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageChange}
+          />
+        </Field>
+
+        {(preview || f.imagePath) && (
+          <div className="list">
+            <small className="muted">
+              {imageFile ? 'Preview gambar baru' : 'Gambar saat ini'}
+            </small>
+
+            <img
+              src={preview || getMenuImageUrl(f.imagePath)}
+              alt="Preview menu"
+              style={{
+                width: '100%',
+                maxWidth: 220,
+                height: 150,
+                objectFit: 'cover',
+                borderRadius: 10,
+              }}
+            />
+          </div>
+        )}
+
+        <button className="btn green" type="submit">
+          Simpan Perubahan
+        </button>
+
         {f.id && <>
-          <button type="button" className="btn ghost" onClick={() => run(() => setActive(f.id, !f.isActive))}>{f.isActive ? 'Nonaktifkan Menu' : 'Aktifkan Menu'}</button>
-          <button type="button" className="btn danger" onClick={() => run(() => deleteMenu(f.id))}>Hapus Permanen</button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => run(() => setActive(f.id, !f.isActive))}
+          >
+            {f.isActive ? 'Nonaktifkan Menu' : 'Aktifkan Menu'}
+          </button>
+
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => run(() => deleteMenu(f.id))}
+          >
+            Hapus Permanen
+          </button>
         </>}
       </form>
     </Modal>

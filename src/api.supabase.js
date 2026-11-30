@@ -258,6 +258,7 @@ export async function getMenus({ all = false, outletId: requestedOutletId } = {}
           nama_menu,
           deskripsi,
           status_menu,
+          image_path,
           kategori:kategori_id (
             kategori_id,
             nama_kategori
@@ -289,7 +290,7 @@ export async function getMenus({ all = false, outletId: requestedOutletId } = {}
         category: m?.kategori?.nama_kategori || 'Lainnya',
         price: Number(row.harga_jual ?? 0),
         costPrice: Number(row.harga_pokok ?? 0),
-        imageUrl: m?.url_gambar || '',
+        imagePath: m?.image_path || '',
         isAvailable: row.status_ketersediaan === 'TERSEDIA',
         isActive,
       };
@@ -298,8 +299,60 @@ export async function getMenus({ all = false, outletId: requestedOutletId } = {}
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 }
 
+async function uploadMenuImage(file, outletId) {
+  if (!file) return null;
+
+  const allowedTypes = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+  };
+
+  const extension = allowedTypes[file.type];
+
+  if (!extension) {
+    throw new ApiError(
+      'ERR-VAL-08',
+      'Format gambar harus JPG, PNG, atau WEBP'
+    );
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    throw new ApiError(
+      'ERR-VAL-08',
+      'Ukuran gambar maksimal 5 MB'
+    );
+  }
+
+  const path = `${outletId}/${crypto.randomUUID()}.${extension}`;
+
+  const { error } = await supabase.storage
+    .from('menu-images')
+    .upload(path, file, {
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (error) throw toApiError(error);
+
+  return path;
+}
+
+async function removeMenuImage(path) {
+  if (!path) return;
+
+  const { error } = await supabase.storage
+    .from('menu-images')
+    .remove([path]);
+
+  if (error) {
+    console.warn('Could not remove old menu image:', error.message);
+  }
+}
+
 export async function saveMenu(m) {
   need('manageMenu');
+
   const bad = MenuItem.fieldsBermasalah(m);
   if (bad.length) throw new ApiError('ERR-VAL-08', undefined, bad);
 
@@ -319,14 +372,18 @@ export async function saveMenu(m) {
   if (!kat) {
     const { data: createdKat, error: katErr } = await supabase
       .from('kategori_menu')
-      .insert({ cafe_id: cafeId, nama_kategori: categoryName })
+      .insert({
+        cafe_id: cafeId,
+        nama_kategori: categoryName,
+      })
       .select('kategori_id')
       .single();
+
     if (katErr) throw toApiError(katErr);
     kat = createdKat;
   }
 
-  // 2. Update existing variant/menu or insert new ones
+  // 2. Update existing menu
   if (m.id) {
     const { data: existingVar, error: varErr } = await supabase
       .from('varian_menu')
@@ -337,21 +394,59 @@ export async function saveMenu(m) {
     if (varErr) throw toApiError(varErr);
 
     if (existingVar) {
+      const { data: existingMenu, error: menuFetchErr } = await supabase
+        .from('menu')
+        .select('image_path')
+        .eq('menu_id', existingVar.menu_id)
+        .single();
+
+      if (menuFetchErr) throw toApiError(menuFetchErr);
+
+      // Upload a replacement only if the user selected a new file
+      const newImagePath = m.imageFile
+        ? await uploadMenuImage(m.imageFile, outletId)
+        : null;
+
+      const menuUpdate = {
+        nama_menu: menuName,
+        kategori_id: kat.kategori_id,
+      };
+
+      if (newImagePath) {
+        menuUpdate.image_path = newImagePath;
+      }
+
       const { error: upMenuErr } = await supabase
         .from('menu')
-        .update({ nama_menu: menuName, kategori_id: kat.kategori_id })
+        .update(menuUpdate)
         .eq('menu_id', existingVar.menu_id);
-      if (upMenuErr) throw toApiError(upMenuErr);
+
+      if (upMenuErr) {
+        if (newImagePath) await removeMenuImage(newImagePath);
+        throw toApiError(upMenuErr);
+      }
 
       const { error: upOvErr } = await supabase
         .from('outlet_varian_menu')
         .update({ harga_jual: price })
         .eq('outlet_id', outletId)
         .eq('varian_id', existingVar.varian_id);
+
       if (upOvErr) throw toApiError(upOvErr);
+
+      // Remove the previous image only after the database update succeeds
+      if (newImagePath && existingMenu?.image_path) {
+        await removeMenuImage(existingMenu.image_path);
+      }
+
       return;
     }
   }
+
+  // 3. Create new menu
+  const newImagePath = m.imageFile
+    ? await uploadMenuImage(m.imageFile, outletId)
+    : null;
 
   const { data: newMenu, error: menuErr } = await supabase
     .from('menu')
@@ -359,10 +454,15 @@ export async function saveMenu(m) {
       kategori_id: kat.kategori_id,
       nama_menu: menuName,
       status_menu: 'AKTIF',
+      image_path: newImagePath,
     })
     .select('menu_id')
     .single();
-  if (menuErr) throw toApiError(menuErr);
+
+  if (menuErr) {
+    if (newImagePath) await removeMenuImage(newImagePath);
+    throw toApiError(menuErr);
+  }
 
   const { data: newVar, error: newVarErr } = await supabase
     .from('varian_menu')
@@ -373,6 +473,7 @@ export async function saveMenu(m) {
     })
     .select('varian_id')
     .single();
+
   if (newVarErr) throw toApiError(newVarErr);
 
   const { error: ovErr } = await supabase
@@ -381,8 +482,11 @@ export async function saveMenu(m) {
       outlet_id: outletId,
       varian_id: newVar.varian_id,
       harga_jual: price,
-      status_ketersediaan: m.isAvailable === false ? 'HABIS' : 'TERSEDIA',
+      status_ketersediaan: m.isAvailable === false
+        ? 'HABIS'
+        : 'TERSEDIA',
     });
+
   if (ovErr) throw toApiError(ovErr);
 }
 
@@ -451,6 +555,16 @@ export async function deleteMenu(id) {
       await supabase.from('menu').delete().eq('menu_id', variant.menu_id);
     }
   }
+}
+
+export function getMenuImageUrl(path) {
+  if (!path) return '';
+
+  const { data } = supabase.storage
+    .from('menu-images')
+    .getPublicUrl(path);
+
+  return data.publicUrl;
 }
 
 // ---------- orders ----------
