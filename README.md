@@ -1,68 +1,160 @@
-# MUD.CO Self Order (frontend)
+# MUD.CO — QR Self-Ordering Cafe
 
-React + Vite. Pembeli scan QR di meja → `/order/:tableId` → menu, keranjang, pembayaran, status real-time.
-Staf (kasir, barista, pemilik) login di `/login`. Semua layar mengikuti FSD v2.1 (SCR-01 s.d. SCR-08).
+A React 19 + Vite application for QR-based cafe ordering and staff operations. The application backend is **Supabase** (PostgreSQL, Auth, Storage and Realtime); Vercel hosts the frontend.
 
-```bash
-npm install
-npm run dev       # http://localhost:5173
-npm run check     # tes aturan bisnis (BR/ERR) pada src/api.js
-npm run build     # output ke dist/
-```
+## Tech stack
 
-## Deploy ke Vercel
-Import repo di Vercel → framework Vite terdeteksi otomatis (build `npm run build`, output `dist`).
-`vercel.json` sudah berisi rewrite SPA, jadi `/order/3` bisa dibuka langsung dari QR.
+- React 19 + Vite
+- Supabase: PostgreSQL, Row Level Security (RLS), Auth, RPC functions, Storage and Realtime
+- Vercel: frontend deployment
+- Postman: Supabase integration testing
 
-## QR code per meja
-Buat 10 QR (generator apa saja) yang mengarah ke `https://<domain-anda>/order/1` … `/order/10`.
+## Main application flows
 
-## Akun demo
-`kasir / kasir1234` · `barista / barista1234` · `pemilik / pemilik1234`
+- Customers open `/order/:tableId`, resolve the table QR, browse the active menu, add items to a cart, submit an order and view its status.
+- Staff sign in through `/login`; role-based screens are provided for cashier, barista and owner.
+- Owners manage menu data, prices, availability, stock and reports.
+- Menu photos are uploaded to the public Supabase Storage bucket `menu-images`. The database stores the object path in `menu.image_path`; the frontend obtains the public URL with `getPublicUrl()`.
 
-## API mock mengikuti TSD v1.2
-`npm run api` menjalankan `scripts/http-server.mjs` di `http://localhost:3000/api/v1`: pembungkus HTTP tipis di atas `src/api.js`
-(data di memori, reset saat restart) yang mengikuti TSD Bagian 3, 6, 7:
+## Requirements
 
-| Aturan TSD | Di server mock |
+- Node.js 20+ (use the version configured by the project/CI if different)
+- A Supabase project with the MUD.CO schema and RPC migrations applied
+- A Supabase public/publishable key (legacy anon key is also supported)
+
+## Local setup
+
+1. Clone the repository and install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Create `.env.local` in the project root:
+
+   ```env
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+   # Optional: defaults to mudco.local
+   VITE_AUTH_EMAIL_DOMAIN=mudco.local
+   ```
+
+   `VITE_SUPABASE_ANON_KEY` can be used instead of `VITE_SUPABASE_PUBLISHABLE_KEY` if that is the key configured for the project. Never put a `service_role` or secret key in a Vite environment variable or commit it to Git.
+
+3. Start the frontend:
+
+   ```bash
+   npm run dev
+   ```
+
+4. Create a production build:
+
+   ```bash
+   npm run build
+   ```
+
+## Supabase database and security
+
+Apply the SQL files in `supabase/migrations/` in numerical order (or use the migration workflow configured for the repository). Seed data is in `supabase/seed.sql` where applicable.
+
+The database uses:
+- `akun` linked to Supabase Auth users through `akun.akun_id = auth.uid()`
+- `role` and `app_role()` for staff role checks
+- `app_outlet()` for the authenticated staff outlet
+- RLS policies for public menu reads, staff-specific reads and owner-managed master data
+- RPC functions for QR resolution and transactional operations, including `cari_meja`, `buat_pesanan`, `lihat_pesanan`, `konfirmasi_pembayaran`, `ubah_status_pesanan` and `catat_stok`
+- Realtime subscriptions for selected operational tables
+
+### Menu image setup
+
+1. Create a Storage bucket named `menu-images`.
+2. Set the bucket to **Public** so customer browsers can display menu images.
+3. Restrict uploads to `image/jpeg`, `image/png` and `image/webp`, with a 5 MB file-size limit.
+4. Add the `image_path` column to `public.menu` if it is not already present:
+
+   ```sql
+   alter table public.menu
+   add column if not exists image_path text;
+   ```
+
+5. Add Storage INSERT and DELETE policies for authenticated `PEMILIK` users, scoped to their outlet folder. The app stores paths in the form `<outlet_uuid>/<random_filename>.<ext>`.
+
+Do not expose a Supabase service-role key in the frontend. Public bucket access is for downloading images; upload/delete permissions must remain restricted by Storage policies.
+
+## Deployment to Vercel
+
+1. Import the Git repository into Vercel with the Vite framework preset.
+2. Set these Environment Variables for the relevant deployment environments:
+
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` (or `VITE_SUPABASE_ANON_KEY`)
+   - `VITE_AUTH_EMAIL_DOMAIN` only if the default `mudco.local` domain is changed
+
+3. Redeploy after changing environment variables. Vite variables are embedded at build time.
+4. Ensure the SPA rewrite in `vercel.json` is present so direct QR routes such as `/order/...` resolve to the app.
+
+## Postman — Supabase integration tests
+
+The collection **`MUDCO_Supabase_Integration.postman_collection.json`** tests the actual Supabase project. It does not start a local mock HTTP server.
+
+### Configure the collection variables
+
+Open the collection → Variables and set:
+
+| Variable | Value |
 |---|---|
-| Base URL `/api/v1`, grup `/kasir`, `/barista`, `/pemilik` (3.1, 3.2) | semua 23 endpoint pada Endpoint Index |
-| Envelope `{status, data, message, error_code, errors}` + `meta` (AC-03, 7.2) | semua respons; pagination `page`/`per_page` (default 15, maks 100) |
-| Satu role per grup, Pemilik ditolak di `/kasir` dan `/barista` (AC-04) | 401 `ERR-AUTH-01`, 403 `ERR-AUTH-04` |
-| JWT Bearer 12 jam, stateless (6.2) | HS256 via `node:crypto`; `JWT_SECRET` dari env (acak bila kosong) |
-| Rate limit 10/menit pada login dan `POST /orders` (6.2) | 429 `ERR-RATE-01` (`RATE_LIMIT_MAX` untuk mengubah) |
-| Kode error TSD: 401/403/404/409/422/429/503 | `ERR-VAL` 422 (kecuali 04 dan 09 = 409), `ERR-BIZ-01` 404, `ERR-BIZ-02/03` 409, `ERR-AUTH-03` 403 |
-| Harga dan total dari server, HPP hanya ke Pemilik (AC-06, AC-10) | `GET /menus` tanpa `cost_price` |
-| Nota 80 mm dicetak browser, hasil dicatat lewat `PATCH .../print-status` (AC-08, BR-27) | `GET .../nota` mengembalikan HTML; `PATCH .../payment` menghasilkan `print_status: BELUM` |
+| `supabaseUrl` | Project URL, e.g. `https://<project-ref>.supabase.co` |
+| `anonKey` | Supabase publishable key or legacy anon key |
+| `ownerEmail` | Owner's Supabase Auth email; normally `pemilik@mudco.local` |
+| `ownerPassword` | Owner's Supabase Auth password |
+| `qrCode` | Exact QR token stored in `meja.kode_qr` |
+| `variantId` | Existing active `varian_menu.varian_id` for the optional order test |
 
-```bash
-npm run api          # jalankan server mock
-npm run check:api    # tes kontrak TSD lewat HTTP (server dijalankan otomatis di port 3999)
-```
-Impor `mudco.postman_collection.json` ke Postman (variabel `baseUrl` = `http://localhost:3000/api/v1`) lalu **Run collection**
-(urutan folder penting; tunggu semenit bila mengulang karena rate limit). Akun uji sama dengan akun demo di atas.
-Kekurangan mock dibanding TSD: tabel/SP/trigger SQL Server tidak ada (aturannya ada di `domain.js`), `created_at` menu bernilai `null`,
-dan UI React masih memanggil `src/api.js` langsung (bukan HTTP).
+Do not export/share a Postman environment containing passwords or access tokens.
 
-## PENTING: backend masih mock
-`src/api.js` adalah backend tiruan (localStorage + BroadcastChannel). Seluruh aturan FSD (RBAC, validasi,
-urutan status, kunci akun, rekap laba, stok) sudah ada di sana, tetapi data hanya hidup di satu browser,
-jadi pesanan dari HP pembeli **belum** sampai ke HP kasir. Untuk produksi, ganti isi `api.js` dengan
-pemanggilan ke backend sungguhan; nama dan bentuk fungsinya sudah menjadi kontrak untuk UI.
+### Recommended test order
 
-Saran: Vercel serverless tidak mendukung WebSocket persisten, jadi untuk notifikasi real-time (< 5 detik, NFR-001)
-pakai layanan realtime terkelola, mis. **Supabase** (Postgres + Realtime + Auth) atau Firebase.
-Skema tabel mengikuti FSD Bagian 5 (users, menus, orders, order_items, transactions, ingredients,
-stock_histories, daily_summaries, daily_menu_sales). Di `api.js`, `subscribe()` adalah titik tempat
-event realtime dari server memicu pemuatan ulang.
+1. **01 - Connectivity & public catalogue**
+   - Supabase Auth endpoint responds.
+   - An active outlet can be read.
+   - Public menu/variant/pricing data can be read, including `image_path`.
+   - `cari_meja` resolves the configured QR token.
 
-## Cetak nota
-Printer thermal (ESC/POS) tidak bisa dikendalikan langsung dari browser. Di layar kasir ada pilihan printer:
-simulasi, cetak via browser (`window.print()`, bisa senyap dengan Chrome `--kiosk-printing`), atau simulasi offline
-(untuk menguji ERR-SYS-04 dan tombol Cetak Ulang). Untuk ESC/POS asli perlu print agent atau WebUSB/Bluetooth.
+2. **02 - Owner authentication & protected reads**
+   - Owner can sign in through Supabase Auth.
+   - The owner can read their own `akun` row and the returned role is `PEMILIK`.
+   - Owner-only stock reads are allowed by RLS.
 
-## Perbedaan dengan gambar mockup (mengikuti FSD Lampiran B.2)
-Label "Stok ∞/10" diganti Tersedia/Habis; QRIS bersifat statis; tidak ada nota digital; status pesanan memakai
-MENUNGGU PEMBAYARAN / DIBAYAR / DIPROSES / SELESAI; Rating, Pelanggan, Pengeluaran, Pengaturan Sistem, dan
-Estimasi Penyajian tidak dibuat karena tidak ada di BRD/SRS. Gambar menu memakai inisial sebagai placeholder
-(isi `imageUrl` per menu dari halaman Manajemen Menu). Ganti `public/qris.svg` dengan QRIS toko.
+3. **03 - Supabase Storage: public menu image**
+   - Finds an active menu with a non-null `image_path`.
+   - Downloads that object from the public `menu-images` bucket.
+
+4. **04 - Optional write test: create a real customer order**
+   - Creates an actual `MENUNGGU` order through `buat_pesanan`.
+   - Reads it back through `lihat_pesanan`.
+   - This writes data to the connected database. Run only against a staging/test project and a dedicated test QR/menu variant. It deliberately does not confirm payment.
+
+Run folders 01–03 first. Run folder 04 only when you intentionally want to create a test order.
+
+### What this collection verifies
+
+- Supabase URL/key connectivity
+- PostgREST access and public catalogue RLS
+- Supabase Auth password login
+- Staff profile and owner role mapping
+- Owner-protected reads
+- Public Storage image retrieval
+- QR resolution and (optional) customer order RPC
+
+It does **not** test the Vercel UI, browser cart behavior, image upload UI interaction, realtime rendering, or payment hardware/thermal printing. Those require frontend/manual or dedicated end-to-end tests.
+
+## Legacy mock API tests
+
+The old `scripts/http-server.mjs`, `scripts/http-check.mjs` and `mudco.postman_collection.json` were built for the earlier in-memory mock API and TSD v1.2 HTTP contract. They do not test the live Supabase backend and should not be described as Supabase integration tests. Keep them only if the course requires evidence for the earlier mock API contract; otherwise use the new Supabase collection as the current backend test artifact.
+
+## Important security notes
+
+- Never commit `.env.local`, passwords, access tokens, or Supabase secret/service-role keys.
+- Only use the publishable/anon key in browser and Postman requests.
+- RLS and Storage policies—not hidden frontend controls—must enforce permissions.
+- Use a separate Supabase staging project for destructive or write-enabled testing.

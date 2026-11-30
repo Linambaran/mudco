@@ -1,0 +1,563 @@
+{
+  "info": {
+    "_postman_id": "b3f4e9d8-4e21-4a6a-9f2d-8e1c5a4b7c10",
+    "name": "MUD.CO - Supabase Integration Tests",
+    "description": "Integration checks for the live MUD.CO Supabase backend (PostgREST, Supabase Auth, RPC and Storage). This replaces the old local mock API collection for Supabase verification. Configure supabaseUrl, anonKey, ownerEmail, ownerPassword, and qrCode. The optional order folder writes a real order; use staging/test data only.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "supabaseUrl",
+      "value": "https://YOUR_PROJECT_REF.supabase.co",
+      "type": "string"
+    },
+    {
+      "key": "anonKey",
+      "value": "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY",
+      "type": "string"
+    },
+    {
+      "key": "ownerEmail",
+      "value": "pemilik@mudco.local",
+      "type": "string"
+    },
+    {
+      "key": "ownerPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "qrCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "variantId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ownerAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ownerUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "outletId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resolvedOutletId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "imagePath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "imageMenuName",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testOrderId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Connectivity & public catalogue",
+      "item": [
+        {
+          "name": "Check Supabase Auth endpoint",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/auth/v1/settings",
+            "description": "Checks that the Supabase project URL and anon/publishable key reach the Auth service."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('Supabase Auth responds', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List active outlets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/outlet?select=outlet_id,nama_outlet,status_outlet&status_outlet=eq.AKTIF&limit=10",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test('At least one active outlet', () => pm.expect(rows.length).to.be.above(0));",
+                  "if (rows.length) pm.collectionVariables.set('outletId', rows[0].outlet_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read customer menu and image paths",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/outlet_varian_menu?select=outlet_id,varian_id,harga_jual,status_ketersediaan,varian:varian_id(varian_id,nama_varian,status_varian,menu:menu_id(menu_id,nama_menu,status_menu,image_path))&limit=50",
+            "description": "Reads the same related menu/variant/price/image_path data used by the customer catalogue. Requires the image_path column migration."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('HTTP 200 - public menu query', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test('Menu catalogue returns rows', () => pm.expect(rows.length).to.be.above(0));",
+                  "const withImage = rows.find(r => r.varian && r.varian.menu && r.varian.menu.image_path);",
+                  "if (withImage) {",
+                  "  pm.collectionVariables.set('imagePath', withImage.varian.menu.image_path);",
+                  "  pm.collectionVariables.set('imageMenuName', withImage.varian.menu.nama_menu);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolve a QR table (RPC cari_meja)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/rpc/cari_meja",
+            "description": "Uses the exact QR token stored in meja.kode_qr. Set collection variable qrCode before running this request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_kode_qr\": \"{{qrCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('QR lookup succeeds (set qrCode first)', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('Resolved table includes meja_id and outlet_id', () => {",
+                  "  pm.expect(data).to.have.property('meja_id');",
+                  "  pm.expect(data).to.have.property('outlet_id');",
+                  "});",
+                  "if (data && data.outlet_id) pm.collectionVariables.set('resolvedOutletId', data.outlet_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Owner authentication & protected reads",
+      "item": [
+        {
+          "name": "Login as owner (Supabase Auth)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/auth/v1/token?grant_type=password",
+            "description": "Use the owner Supabase Auth email, normally username@mudco.local unless VITE_AUTH_EMAIL_DOMAIN was changed. Never put credentials in a shared collection.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('Owner login succeeds', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('Access token is returned', () => pm.expect(data.access_token).to.be.a('string'));",
+                  "pm.collectionVariables.set('ownerAccessToken', data.access_token);",
+                  "pm.collectionVariables.set('ownerUserId', data.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read own staff account (RLS)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownerAccessToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/akun?select=akun_id,username,status_akun,role:role_id(nama_role)&akun_id=eq.{{ownerUserId}}",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test('Account row is visible to its owner', () => pm.expect(rows.length).to.eql(1));",
+                  "pm.test('Role is PEMILIK', () => pm.expect(rows[0].role.nama_role).to.eql('PEMILIK'));",
+                  "pm.test('Account is active', () => pm.expect(rows[0].status_akun).to.eql('AKTIF'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read owner stock data (RLS)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownerAccessToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/stok?select=stok_id,jumlah_stok,stok_minimum&limit=10",
+            "description": "Checks the owner-only stock SELECT policy. An empty array is valid if no stock rows have been seeded."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('Owner can read stock (HTTP 200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Response is an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Supabase Storage: public menu image",
+      "item": [
+        {
+          "name": "Find a menu with image_path",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/menu?select=menu_id,nama_menu,image_path&image_path=not.is.null&status_menu=eq.AKTIF&limit=1",
+            "description": "Requires the public menu image_path column and at least one active menu with an uploaded image."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test('At least one active menu has an image_path', () => pm.expect(rows.length).to.be.above(0));",
+                  "if (rows.length) {",
+                  "  pm.collectionVariables.set('imagePath', rows[0].image_path);",
+                  "  pm.collectionVariables.set('imageMenuName', rows[0].nama_menu);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download public menu image",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              }
+            ],
+            "url": "{{supabaseUrl}}/storage/v1/object/public/menu-images/{{imagePath}}",
+            "description": "Runs after 'Find a menu with image_path'. Confirms the bucket is public and the stored object path is valid."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('Public Storage image is downloadable', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has image content type', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/^image\\//i);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Optional write test: create a real customer order",
+      "item": [
+        {
+          "name": "Create test order (RPC buat_pesanan)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/rpc/buat_pesanan",
+            "description": "MUTATES the live database by creating a real pending order. Run only against a test/staging project, after setting qrCode and variantId. It does not confirm payment.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_kode_qr\": \"{{qrCode}}\",\n  \"p_metode\": \"TUNAI\",\n  \"p_items\": [\n    {\n      \"varian_id\": \"{{variantId}}\",\n      \"jumlah\": 1,\n      \"kustomisasi\": \"Postman integration test\"\n    }\n  ],\n  \"p_nama\": \"Postman Test\",\n  \"p_telepon\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('Order RPC succeeds', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('Created order has ID and waiting status', () => {",
+                  "  pm.expect(data).to.have.property('pesanan_id');",
+                  "  pm.expect(data.status_pesanan).to.eql('MENUNGGU');",
+                  "});",
+                  "if (data.pesanan_id) pm.collectionVariables.set('testOrderId', data.pesanan_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read test order (RPC lihat_pesanan)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/rpc/lihat_pesanan",
+            "description": "Run after creating the test order. Reading the order is non-destructive.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_pesanan_id\": \"{{testOrderId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('Order can be retrieved', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('Retrieved order ID matches', () => pm.expect(data.pesanan_id).to.eql(pm.collectionVariables.get('testOrderId')));",
+                  "pm.test('Order status remains MENUNGGU', () => pm.expect(data.status_pesanan).to.eql('MENUNGGU'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
