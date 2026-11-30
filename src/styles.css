@@ -122,3 +122,13 @@ p { margin: 4px 0; }
 .receipt hr { border: 0; border-top: 1px dashed #999; } .receipt .l { display: flex; justify-content: space-between; gap: 8px; }
 @media screen { .print-only { display: none; } }
 @media print { .noprint { display: none !important; } body { background: #fff; } .receipt { border: 0; max-width: 58mm; margin: 0; } }
+
+/* Home (landing) */
+.hero { background: #fff; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+.hero img { width: 100%; height: 200px; object-fit: cover; display: block; }
+.hero-txt { padding: 16px; display: grid; gap: 6px; } .hero-txt p { margin: 0; font-size: 14px; line-height: 1.5; }
+.how-h { margin: 24px 0 10px; }
+.how { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.how li { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.how-n { width: 30px; height: 30px; border-radius: 50%; background: var(--brown); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+.how b { display: block; } .how small { font-size: 13px; }
