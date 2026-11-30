@@ -13,6 +13,8 @@
     "demo": "node scripts/oop-demo.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

@@ -1,6 +1,6 @@
 // SCR-05 Kitchen Display Barista — /barista/antrian
 import { useState } from 'react';
-import { listOrders, setStatus } from '../api.js';
+import { listOrders, setStatus } from '../api.supabase.js';
 import { Badge, Staff, State, act, hhmm, useLive } from '../ui.jsx';
 
 const TABS = [['ANTREAN', 'Antrean'], ['DIBAYAR', 'Dibayar'], ['DIPROSES', 'Diproses'], ['SELESAI', 'Selesai']];

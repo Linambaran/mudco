@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, navigate, useLocation } from './router.jsx';
-import { MSG, getSession, logout, subscribe } from './api.js';
+import { MSG, getSession, logout, subscribe } from './api.supabase.js';
 
 export const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
 export const hhmm = t => new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');

@@ -1,14 +1,14 @@
 // SCR-01 Halaman Menu Pembeli — /order/:tableId
 import { useState } from 'react';
 import { Link } from '../router.jsx';
-import { getMenus } from '../api.js';
+import { getCustomerMenu } from '../api.supabase.js';
 import { Icon, Logo, State, rp, useCart, useLive } from '../ui.jsx';
 
 const initials = n => n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
 export default function Menu({ tableId }) {
   const { cart, setQty, remove } = useCart(tableId);
-  const q = useLive(getMenus);
+  const q = useLive(() => getCustomerMenu(tableId), [tableId]);
   const [cat, setCat] = useState('Semua');
   const [s, setS] = useState('');
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
@@ -18,10 +18,11 @@ export default function Menu({ tableId }) {
     <div className="app">
       <header className="top">
         <Logo /><div className="grow" />
-        <span className="pill">Meja {tableId}</span>
+        <span className="pill">Self Order</span>
         <Link to={checkout} className="icon" aria-label="Keranjang"><Icon n="cart" />{count > 0 && <i>{count}</i>}</Link>
       </header>
-      <State q={q}>{menus => {
+      <State q={q}>{data => {
+        const { table, menus } = data;
         const cats = ['Semua', ...new Set(menus.map(m => m.category))];
         const list = menus.filter(m => (cat === 'Semua' || m.category === cat) && m.name.toLowerCase().includes(s.toLowerCase()));
         const total = menus.reduce((a, m) => a + (m.isAvailable ? (cart[m.id] || 0) * m.price : 0), 0);

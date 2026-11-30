@@ -1,6 +1,6 @@
 // SCR-04 Dashboard Pesanan Kasir — /kasir/pesanan
 import { useEffect, useRef, useState } from 'react';
-import { MSG, confirmPayment, getPrinter, listOrders, reprint, setPrinter } from '../api.js';
+import { MSG, confirmPayment, getPrinter, listOrders, reprint, setPrinter } from '../api.supabase.js';
 import { Badge, Icon, Modal, STATUS_LABEL, Staff, State, act, beep, dt, hhmm, rp, toast, useLive } from '../ui.jsx';
 
 const FILTERS = ['SEMUA', 'MENUNGGU', 'DIBAYAR', 'DIPROSES', 'SELESAI'];

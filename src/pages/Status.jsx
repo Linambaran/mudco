@@ -1,6 +1,6 @@
 // SCR-07 Konfirmasi & Status Pesanan Pembeli — /order/:tableId/status/:orderId (live)
 import { Link } from '../router.jsx';
-import { getOrder } from '../api.js';
+import { getOrder } from '../api.supabase.js';
 import { Badge, Icon, Logo, State, rp, useLive } from '../ui.jsx';
 
 const QRIS_SRC = '/qris.svg'; // replace public/qris.svg with the shop's static QRIS

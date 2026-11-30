@@ -1,14 +1,13 @@
 // SCR-02 Keranjang & Checkout — /order/:tableId/checkout  (two steps like the mockup: cart -> payment)
 import { useState } from 'react';
 import { Link, navigate } from '../router.jsx';
-import { MSG, createOrder, getMenus, soldOutMsg } from '../api.js';
-import { Field, Icon, State, act, rp, toast, useCart, useLive } from '../ui.jsx';
+import { MSG, createOrder, getCustomerMenu, soldOutMsg } from '../api.supabase.js';
+import { Icon, State, act, rp, toast, useCart, useLive } from '../ui.jsx';
 
 export default function Checkout({ tableId }) {
   const { cart, setQty, remove, clear } = useCart(tableId);
-  const q = useLive(getMenus);
+  const q = useLive(() => getCustomerMenu(tableId), [tableId]);
   const [step, setStep] = useState('cart');
-  const [table, setTable] = useState(tableId);
   const [pay, setPay] = useState('');
   const [bad, setBad] = useState('');
   const [busy, setBusy] = useState(false);
@@ -22,7 +21,8 @@ export default function Checkout({ tableId }) {
         <h2 className="grow center">{step === 'cart' ? 'Keranjang Pesanan' : 'Pembayaran'}</h2>
         <span style={{ width: 36 }} />
       </header>
-      <State q={q}>{menus => {
+      <State q={q}>{data => {
+        const { table, menus } = data;
         const rows = Object.entries(cart).map(([id, qty]) => ({ id, qty, m: menus.find(x => x.id === id) }));
         const soldOut = rows.filter(r => !r.m?.isAvailable);
         const total = rows.reduce((a, r) => a + (r.m?.isAvailable ? r.m.price * r.qty : 0), 0);
@@ -30,17 +30,19 @@ export default function Checkout({ tableId }) {
         const next = () => {
           if (!rows.length) return toast(MSG['ERR-VAL-03']);
           if (soldOut.length) return toast(soldOutMsg(soldOut[0].m?.name ?? 'ini')); // EF-1: block until removed
-          const t = +table;
-          if (!(Number.isInteger(t) && t >= 1 && t <= 10)) { setBad('table'); return toast(MSG['ERR-VAL-05']); }
           setBad('');
           setStep('pay');
         };
         const submit = async () => {
           if (!pay) { setBad('pay'); return toast(MSG['ERR-VAL-06']); }
           setBusy(true);
-          const o = await act(() => createOrder({ tableNumber: +table, paymentMethod: pay, items: rows.map(r => ({ menuId: r.id, quantity: r.qty })) }));
+          const o = await act(() => createOrder({
+            qrCode: table.qrCode,
+            paymentMethod: pay,
+            items: rows.map(r => ({ varianId: r.id, quantity: r.qty })),
+          }));
           setBusy(false);
-          if (o) { clear(); navigate(`/order/${o.tableNumber}/status/${o.id}`); }
+          if (o) { clear(); navigate(`/order/${encodeURIComponent(table.qrCode)}/status/${o.id}`); }
         };
 
         if (step === 'cart') return <>
@@ -64,9 +66,6 @@ export default function Checkout({ tableId }) {
               </div>
             ))}
           </div>
-          <Field label="Nomor Meja" bad={bad === 'table'}>
-            <input inputMode="numeric" value={table} onChange={e => setTable(e.target.value)} />
-          </Field>
           <div className="footer">
             <div className="row between"><span>Total Tagihan</span><b>{rp(total)}</b></div>
             <button className="btn" disabled={!rows.length} onClick={next}>Lanjut ke Pembayaran →</button>
@@ -87,7 +86,7 @@ export default function Checkout({ tableId }) {
           </div>
           <div className="card list" style={{ marginTop: 14 }}>
             <b>RINCIAN MEJA &amp; PESANAN</b>
-            <div className="row between"><span className="muted">Nomor Meja</span><b>{table}</b></div>
+            <div className="row between"><span className="muted">Nomor Meja</span><b>{table.tableNumber}</b></div>
             <div className="row between"><span className="muted">Total Pesanan ({rows.length} Menu)</span><b>{rp(total)}</b></div>
           </div>
           <div className="info"><Icon n="printer" size={18} /><span>Nota fisik otomatis tercetak di printer kasir setelah pembayaran dikonfirmasi.</span></div>

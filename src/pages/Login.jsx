@@ -1,7 +1,7 @@
 // SCR-03 Login Internal — /login. The role tabs only change the theme; the role comes from the account (D4).
 import { useState } from 'react';
 import { HOME, navigate } from '../router.jsx';
-import { MOCK, login } from '../api.js';
+import { MOCK, login } from '../api.supabase.js';
 import { Icon, Logo, act } from '../ui.jsx';
 
 const TABS = {

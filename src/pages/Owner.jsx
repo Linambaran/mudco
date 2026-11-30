@@ -1,6 +1,6 @@
 // SCR-06 Dashboard & Manajemen Menu Pemilik — /pemilik/dashboard (?tab=menu)
 import { useState } from 'react';
-import { deleteMenu, getMenus, getReport, saveMenu, setActive, setAvailable } from '../api.js';
+import { deleteMenu, getMenus, getReport, saveMenu, setActive, setAvailable } from '../api.supabase.js';
 import { useLocation } from '../router.jsx';
 import { Badge, Field, Icon, Modal, OWNER_NAV, Staff, State, act, rp, toast, useLive } from '../ui.jsx';
 

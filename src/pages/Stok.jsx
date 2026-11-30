@@ -1,6 +1,6 @@
 // SCR-08 Manajemen Stok Bahan Baku — /pemilik/stok
 import { useState } from 'react';
-import { addStock, getStock, saveIngredient, setIngredientActive } from '../api.js';
+import { addStock, getStock, saveIngredient, setIngredientActive } from '../api.supabase.js';
 import { Badge, Field, Icon, Modal, OWNER_NAV, Staff, State, act, dt, toast, useLive } from '../ui.jsx';
 
 const dayOf = t => new Date(t).toLocaleDateString('sv-SE');
