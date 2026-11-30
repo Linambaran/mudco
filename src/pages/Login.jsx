@@ -1,7 +1,7 @@
-// SCR-03 Login Internal — /login. The role tabs only change the theme; the role comes from the account (D4).
+// SCR-03 Login Internal — /login. The role tab must match the account's role (the role itself still comes from the account, D4).
 import { useState } from 'react';
 import { HOME, navigate } from '../router.jsx';
-import { MOCK, login } from '../api.supabase.js';
+import { MOCK, login, logout } from '../api.supabase.js';
 import { Icon, Logo, act } from '../ui.jsx';
 
 const TABS = {
@@ -21,7 +21,11 @@ export default function Login() {
   const submit = async e => {
     e.preventDefault();
     setBusy(true);
-    const s = await act(() => login(u, p));
+    const s = await act(async () => {
+      const s = await login(u, p);
+      if (s.role.toLowerCase() !== tab) { await logout(); throw new Error(`Akun ini bukan akun ${TABS[tab][0]}. Pilih tab yang sesuai.`); }
+      return s;
+    });
     setBusy(false);
     if (s) navigate(HOME[s.role]);
   };
