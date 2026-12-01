@@ -45,6 +45,11 @@ function ensureRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'pembayaran' }, emit)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'stok' }, emit)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'notifikasi' }, emit)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'menu' }, emit)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'varian_menu' }, emit)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'outlet_varian_menu' }, emit)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bahan_baku' }, emit)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meja' }, emit)
     .subscribe();
 }
 
@@ -350,6 +355,27 @@ async function removeMenuImage(path) {
   }
 }
 
+export async function getCategories() {
+  const { cafeId } = await getContext();
+  const { data, error } = await supabase
+    .from('kategori_menu')
+    .select('kategori_id, nama_kategori, menu(count)')
+    .eq('cafe_id', cafeId)
+    .order('nama_kategori');
+  if (error) throw toApiError(error);
+  return data.map(c => ({ id: c.kategori_id, name: c.nama_kategori, menuCount: c.menu?.[0]?.count ?? 0 }));
+}
+
+// Only empty categories can go: menus (even inactive ones) keep pointing at theirs. The FK (on delete restrict) is the backstop.
+export async function deleteCategory(id) {
+  need('manageMenu');
+  const { count, error: cErr } = await supabase.from('menu').select('menu_id', { count: 'exact', head: true }).eq('kategori_id', id);
+  if (cErr) throw toApiError(cErr);
+  if (count > 0) throw new ApiError('ERR-VAL-14');
+  const { error } = await supabase.from('kategori_menu').delete().eq('kategori_id', id);
+  if (error) throw toApiError(error);
+}
+
 export async function saveMenu(m) {
   need('manageMenu');
 
@@ -499,6 +525,7 @@ export async function setAvailable(id, v) {
     .eq('outlet_id', outletId)
     .eq('varian_id', id);
   if (error) throw toApiError(error);
+  emit();
 }
 
 export async function setActive(id, v) {
@@ -522,6 +549,7 @@ export async function setActive(id, v) {
     .update({ status_menu: status })
     .eq('menu_id', variant.menu_id);
   if (menuErr) throw toApiError(menuErr);
+  emit();
 }
 
 export async function deleteMenu(id) {

@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { useLocation } from '../router.jsx';
 
 import {
+  deleteCategory,
   deleteMenu,
+  getCategories,
   getMenus,
   getReport,
   getMenuImageUrl,
@@ -72,6 +74,7 @@ function Report() {
 function MenuTab() {
   const q = useLive(() => getMenus({ all: true }));
   const [edit, setEdit] = useState(null);
+  const [showCats, setShowCats] = useState(false);
 
   return <>
     <button
@@ -86,6 +89,7 @@ function MenuTab() {
     >
       <Icon n="plus" size={16} /> Tambah Menu
     </button>
+    <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setShowCats(true)}>Kelola Kategori</button>
 
     <State q={q}>
       {menus => <div className="list" style={{ marginTop: 12 }}>
@@ -130,6 +134,8 @@ function MenuTab() {
       </div>}
     </State>
 
+    {showCats && <CategoryModal onClose={() => setShowCats(false)} />}
+
     {edit && (
       <MenuForm
         init={edit}
@@ -139,11 +145,35 @@ function MenuTab() {
   </>;
 }
 
+function CategoryModal({ onClose }) {
+  const [tick, setTick] = useState(0);
+  const q = useLive(getCategories, [tick]);
+  const remove = c => act(async () => { await deleteCategory(c.id); setTick(t => t + 1); toast(`Kategori ${c.name} dihapus`, 'ok'); });
+  return (
+    <Modal title="Kelola Kategori" onClose={onClose}>
+      <State q={q}>{cats => cats.length
+        ? <div className="list">{cats.map(c => (
+          <div key={c.id} className="card row between">
+            <div><b>{c.name}</b><div className="muted">{c.menuCount} menu</div></div>
+            <button className="btn sm ghost" disabled={c.menuCount > 0} title={c.menuCount > 0 ? 'Masih dipakai menu' : ''} onClick={() => remove(c)}>Hapus</button>
+          </div>))}
+          <p className="muted">Kategori yang masih dipakai menu tidak bisa dihapus. Pindahkan menunya lewat tombol “Ubah” terlebih dahulu.</p>
+        </div>
+        : <p className="muted center">Belum ada kategori.</p>}
+      </State>
+    </Modal>
+  );
+}
+
+const NEW_CAT = '__new__';
+
 function MenuForm({ init, onClose }) {
   const [f, setF] = useState(init);
   const [bad, setBad] = useState([]);
   const [imageFile, setImageFile] = useState(null);
   const [preview, setPreview] = useState('');
+  const cats = useLive(getCategories).data ?? [];
+  const [newCat, setNewCat] = useState(false); // true = the owner is typing a brand-new category
 
   // Create and clean up the local image preview URL
   useEffect(() => {
@@ -224,10 +254,26 @@ function MenuForm({ init, onClose }) {
           label="Kategori"
           bad={bad.includes('category')}
         >
-          <input
-            value={f.category}
-            onChange={set('category')}
-          />
+          <select
+            value={newCat ? NEW_CAT : f.category}
+            onChange={e => {
+              const v = e.target.value;
+              setNewCat(v === NEW_CAT);
+              setF({ ...f, category: v === NEW_CAT ? '' : v });
+            }}
+          >
+            <option value="" disabled>Pilih kategori</option>
+            {[...new Set([...cats.map(c => c.name), f.category].filter(Boolean))].map(c => <option key={c} value={c}>{c}</option>)}
+            <option value={NEW_CAT}>+ Kategori baru…</option>
+          </select>
+          {newCat && (
+            <input
+              autoFocus
+              placeholder="Nama kategori baru"
+              value={f.category}
+              onChange={set('category')}
+            />
+          )}
         </Field>
 
         <Field

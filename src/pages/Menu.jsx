@@ -27,7 +27,8 @@ export default function Menu({ tableId }) {
       <State q={q}>{data => {
         const { table, menus } = data;
         const cats = ['Semua', ...new Set(menus.map(m => m.category))];
-        const list = menus.filter(m => (cat === 'Semua' || m.category === cat) && m.name.toLowerCase().includes(s.toLowerCase()));
+        const list = menus.filter(m => (cat === 'Semua' || m.category === cat) && m.name.toLowerCase().includes(s.toLowerCase()))
+          .sort((a, b) => b.isAvailable - a.isAvailable); // sold-out last; sort is stable, so the original order is kept within each group
         const total = menus.reduce((a, m) => a + (m.isAvailable ? (cart[m.id] || 0) * m.price : 0), 0);
         return <>
           <label className="search"><Icon n="search" size={18} /><input value={s} onChange={e => setS(e.target.value)} placeholder="Cari menu favorit..." aria-label="Cari menu" /></label>
