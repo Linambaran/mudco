@@ -14,7 +14,7 @@ export default function Meja() {
   const [adding, setAdding] = useState(false);
   const [qr, setQr] = useState(null);
   const reload = () => setTick(t => t + 1);
-  const toggle = t => act(async () => { await setTableActive(t.id, !t.active); reload(); });
+  const toggle = t => act(async () => { await setTableActive(t.id, !t.active); reload(); toast(`Meja ${t.number} ${t.active ? 'dinonaktifkan' : 'diaktifkan'}`, 'ok'); });
   return (
     <Staff nav={OWNER_NAV} title="Manajemen Meja" sub="Tambah meja dan cetak stiker QR"
       right={<button className="btn sm green" onClick={() => setAdding(true)}><Icon n="plus" size={14} /> Meja</button>}>

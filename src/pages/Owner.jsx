@@ -187,9 +187,10 @@ function MenuForm({ init, onClose }) {
     setImageFile(file);
   };
 
-  const run = async fn => {
+  const run = async (fn, ok) => {
     try {
       await fn();
+      if (ok) toast(ok, 'ok');
       onClose();
     } catch (e) {
       setBad(e.fields || []);
@@ -206,7 +207,7 @@ function MenuForm({ init, onClose }) {
         className="list"
         onSubmit={e => {
           e.preventDefault();
-          run(() => saveMenu({ ...f, imageFile }));
+          run(() => saveMenu({ ...f, imageFile }), f.id ? `Menu ${f.name.trim()} diperbarui` : `Menu ${f.name.trim()} ditambahkan`);
         }}
       >
         <Field
@@ -289,7 +290,7 @@ function MenuForm({ init, onClose }) {
           <button
             type="button"
             className="btn ghost"
-            onClick={() => run(() => setActive(f.id, !f.isActive))}
+            onClick={() => run(() => setActive(f.id, !f.isActive), f.isActive ? 'Menu dinonaktifkan' : 'Menu diaktifkan')}
           >
             {f.isActive ? 'Nonaktifkan Menu' : 'Aktifkan Menu'}
           </button>
@@ -297,7 +298,7 @@ function MenuForm({ init, onClose }) {
           <button
             type="button"
             className="btn danger"
-            onClick={() => run(() => deleteMenu(f.id))}
+            onClick={() => run(() => deleteMenu(f.id), 'Menu dihapus')}
           >
             Hapus Permanen
           </button>

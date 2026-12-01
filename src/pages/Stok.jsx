@@ -55,10 +55,10 @@ function IngredientForm({ init, onClose }) {
   const [f, setF] = useState(init);
   const [bad, setBad] = useState([]);
   const set = k => e => setF({ ...f, [k]: e.target.value });
-  const run = async fn => { try { await fn(); onClose(); } catch (e) { setBad(e.fields || []); toast(e.message); } };
+  const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok, 'ok'); onClose(); } catch (e) { setBad(e.fields || []); toast(e.message); } };
   return (
     <Modal title={f.id ? 'Ubah Bahan Baku' : 'Tambah Bahan Baku'} onClose={onClose}>
-      <form className="list" onSubmit={e => { e.preventDefault(); run(() => saveIngredient(f)); }}>
+      <form className="list" onSubmit={e => { e.preventDefault(); run(() => saveIngredient(f), f.id ? `Bahan ${f.name.trim()} diperbarui` : `Bahan ${f.name.trim()} ditambahkan`); }}>
         <Field label="Nama Bahan" bad={bad.includes('name')}><input value={f.name} onChange={set('name')} /></Field>
         <Field label="Satuan (gram, ml, pcs…)" bad={bad.includes('unit')}><input value={f.unit} onChange={set('unit')} /></Field>
         {f.id
@@ -66,7 +66,7 @@ function IngredientForm({ init, onClose }) {
           : <Field label="Stok Awal (≥ 0)" bad={bad.includes('stockQty')}><input type="number" min="0" value={f.stockQty} onChange={set('stockQty')} /></Field>}
         <Field label="Batas Stok Minimum (≥ 0)" bad={bad.includes('minStock')}><input type="number" min="0" value={f.minStock} onChange={set('minStock')} /></Field>
         <button className="btn green">Simpan</button>
-        {f.id && <button type="button" className="btn ghost" onClick={() => run(() => setIngredientActive(f.id, !f.isActive))}>{f.isActive ? 'Nonaktifkan Bahan' : 'Aktifkan Bahan'}</button>}
+        {f.id && <button type="button" className="btn ghost" onClick={() => run(() => setIngredientActive(f.id, !f.isActive), f.isActive ? 'Bahan dinonaktifkan' : 'Bahan diaktifkan')}>{f.isActive ? 'Nonaktifkan Bahan' : 'Aktifkan Bahan'}</button>}
       </form>
     </Modal>
   );
