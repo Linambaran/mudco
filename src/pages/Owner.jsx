@@ -23,6 +23,7 @@ import {
   Icon,
   Badge,
   rp,
+  dt,
   act,
   toast,
   Modal,
@@ -45,6 +46,7 @@ function Report() {
   const today = new Date().toLocaleDateString('sv-SE');
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
+  const [method, setMethod] = useState('');
   const q = useLive(() => getReport(from, to), [from, to]);
   return <>
     <div className="row">
@@ -63,11 +65,27 @@ function Report() {
         ? <Tbl head={['Menu', 'Terjual', 'Omzet', 'HPP', 'Laba']}>{r.menus.map(m => (
           <tr key={m.menuId}><td>{m.name}</td><td className="num">{m.qtySold}</td><td className="num">{rp(m.revenue)}</td><td className="num">{rp(m.cost)}</td><td className="num">{rp(m.revenue - m.cost)}</td></tr>))}</Tbl>
         : <p className="muted center">Belum ada transaksi pada periode ini.</p>}
+      <Payments list={r.payments} method={method} setMethod={setMethod} />
       <h3>Riwayat Rekap Harian</h3>
       <Tbl head={['Tanggal', 'Pesanan', 'Omzet', 'HPP', 'Laba']}>{r.history.map(h => (
         <tr key={h.date} className="click" onClick={() => { setFrom(h.date); setTo(h.date); }}>
           <td>{h.date}</td><td className="num">{h.totalOrders}</td><td className="num">{rp(h.totalRevenue)}</td><td className="num">{rp(h.totalCost)}</td><td className="num">{rp(h.estimatedProfit)}</td></tr>))}</Tbl>
     </>}</State>
+  </>;
+}
+
+function Payments({ list, method, setMethod }) {
+  const rows = list.filter(p => !method || p.method === method);
+  return <>
+    <h3>Daftar Pembayaran Berhasil</h3>
+    <div className="row">
+      <Field label="Metode"><select value={method} onChange={e => setMethod(e.target.value)}><option value="">Semua</option><option value="QRIS">QRIS</option><option value="TUNAI">Tunai</option></select></Field>
+    </div>
+    {rows.length
+      ? <><Tbl head={['Waktu', 'Pesanan', 'Meja', 'Metode', 'Total']}>{rows.map(p => (
+        <tr key={p.id}><td>{dt(p.time)}</td><td>{p.number}{p.customer && <div className="muted">{p.customer}</div>}</td><td className="num">{p.table}</td><td className="num">{p.method === 'TUNAI' ? 'Tunai' : 'QRIS'}</td><td className="num">{rp(p.total)}</td></tr>))}</Tbl>
+        <p className="muted">{rows.length} pembayaran · {rp(rows.reduce((a, p) => a + p.total, 0))}</p></>
+      : <p className="muted center">Belum ada pembayaran pada periode ini.</p>}
   </>;
 }
 

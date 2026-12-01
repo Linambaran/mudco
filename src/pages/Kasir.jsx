@@ -1,25 +1,10 @@
 // SCR-04 Dashboard Pesanan Kasir — /kasir/pesanan
 import { useEffect, useRef, useState } from 'react';
 import { MSG, confirmPayment, getPrinter, listOrders, reprint, setPrinter } from '../api.supabase.js';
-import { Badge, Icon, Modal, STATUS_LABEL, Staff, State, act, beep, dt, hhmm, rp, toast, useLive } from '../ui.jsx';
+import { Badge, Icon, Modal, Receipt, STATUS_LABEL, Staff, State, act, beep, dt, hhmm, rp, toast, useLive } from '../ui.jsx';
 
 const FILTERS = ['SEMUA', 'MENUNGGU', 'DIBAYAR', 'DIPROSES', 'SELESAI'];
 const SHORT = { SEMUA: 'Semua', MENUNGGU: 'Menunggu', DIBAYAR: 'Dibayar', DIPROSES: 'Diproses', SELESAI: 'Selesai' };
-
-// BR-25: store name, order no, table, date/time, items, subtotal, total, payment method
-function Receipt({ o, className = '' }) {
-  return (
-    <div className={'receipt ' + className}>
-      <div className="center"><b>MUD.CO</b><br />Coffee &amp; Eatery</div><hr />
-      <div>No. {o.number}</div><div>Meja {o.tableNumber}</div><div>{dt(o.paidAt || o.createdAt)}</div><hr />
-      {o.items.map(i => <div key={i.menuId} className="l"><span>{i.quantity} x {i.name}</span><span>{rp(i.subtotal)}</span></div>)}<hr />
-      <div className="l"><span>Subtotal</span><span>{rp(o.total)}</span></div>
-      <div className="l"><b>Total</b><b>{rp(o.total)}</b></div>
-      <div>Bayar: {o.paymentMethod === 'QRIS' ? 'QRIS' : 'Tunai'}</div><hr />
-      <div className="center">Terima kasih</div>
-    </div>
-  );
-}
 
 export default function Kasir() {
   const q = useLive(listOrders);

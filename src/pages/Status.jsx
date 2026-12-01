@@ -1,7 +1,7 @@
 // SCR-07 Konfirmasi & Status Pesanan Pembeli — /order/:tableId/status/:orderId (live)
 import { Link } from '../router.jsx';
 import { getOrder } from '../api.supabase.js';
-import { Badge, Icon, Logo, State, rp, useLive } from '../ui.jsx';
+import { Badge, Icon, Logo, Receipt, State, rp, useLive } from '../ui.jsx';
 
 const QRIS_SRC = '/qris.svg'; // replace public/qris.svg with the shop's static QRIS
 const STEPS = [['MENUNGGU', 'Menunggu Pembayaran'], ['DIBAYAR', 'Dibayar'], ['DIPROSES', 'Diproses'], ['SELESAI', 'Selesai']];
@@ -13,7 +13,7 @@ const HINT = {
 };
 
 export default function Status({ tableId, orderId }) {
-  const q = useLive(() => getOrder(orderId), [orderId]);
+  const q = useLive(() => getOrder(orderId), [orderId], 5000); // ponytail: polls forever, stop at SELESAI if traffic matters
   return (
     <div className="app">
       <header className="top"><Logo /></header>
@@ -36,9 +36,10 @@ export default function Status({ tableId, orderId }) {
           {o.status === 'MENUNGGU' && (o.paymentMethod === 'QRIS'
             ? <div className="card center"><b>Scan QRIS untuk membayar</b><img className="qris" src={QRIS_SRC} alt="QRIS statis MUD.CO" /><p className="muted">Pembayaran diverifikasi manual oleh kasir. Total: <b>{rp(o.total)}</b></p></div>
             : <div className="info"><span>Silakan bayar tunai langsung ke kasir sebesar <b>{rp(o.total)}</b>.</span></div>)}
+          {o.status !== 'MENUNGGU' && <div className="card list"><b>Nota Pembayaran</b><Receipt o={o} /></div>}
           <div className="card list">
             <b>Rincian Pesanan</b>
-            {o.items.map(i => <div key={i.menuId} className="row between"><span>{i.quantity} × {i.name}</span><span>{rp(i.subtotal)}</span></div>)}
+            {o.items.map((i, n) => <div key={n} className="row between"><span>{i.quantity} × {i.name}</span><span>{rp(i.subtotal)}</span></div>)}
           </div>
           <Link to={`/order/${tableId}`} className="btn">Kembali ke Menu</Link>
         </div>;

@@ -55,16 +55,31 @@ export const beep = () => {
 };
 
 // ---------- data hooks ----------
-export function useLive(fn, deps = []) {
+export function useLive(fn, deps = [], pollMs = 0) { // pollMs: also refetch on a timer (anonymous customers get no realtime events, RLS)
   const [st, set] = useState({});
   useEffect(() => {
     let on = true;
     const run = () => fn().then(data => on && set({ data }), error => on && set({ error }));
     run();
     const off = subscribe(run); // re-run on every change (other tab / this tab)
-    return () => { on = false; off(); };
+    const timer = pollMs && setInterval(run, pollMs);
+    return () => { on = false; off(); clearInterval(timer); };
   }, deps);
   return st;
+}
+// BR-25: store name, order no, table, date/time, items, subtotal, total, payment method
+export function Receipt({ o, className = '' }) {
+  return (
+    <div className={'receipt ' + className}>
+      <div className="center"><b>MUD.CO</b><br />Coffee &amp; Eatery</div><hr />
+      <div>No. {o.number}</div><div>Meja {o.tableNumber}</div><div>{dt(o.paidAt || o.createdAt)}</div><hr />
+      {o.items.map((i, n) => <div key={n} className="l"><span>{i.quantity} x {i.name}</span><span>{rp(i.subtotal)}</span></div>)}<hr />
+      <div className="l"><span>Subtotal</span><span>{rp(o.total)}</span></div>
+      <div className="l"><b>Total</b><b>{rp(o.total)}</b></div>
+      <div>Bayar: {o.paymentMethod === 'QRIS' ? 'QRIS' : 'Tunai'}</div><hr />
+      <div className="center">Terima kasih</div>
+    </div>
+  );
 }
 export const ErrorBox = ({ e }) => <div className="errbox"><b>{e.message}</b>{e.code && <small>{e.code}</small>}</div>;
 export const State = ({ q, children }) => q.error ? <ErrorBox e={q.error} /> : q.data === undefined ? <p className="muted center">Memuat…</p> : children(q.data);
