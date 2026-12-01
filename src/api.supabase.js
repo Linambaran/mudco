@@ -293,6 +293,7 @@ export async function getMenus({ all = false, outletId: requestedOutletId } = {}
         rawMenuName: m?.nama_menu || '',
         variantName: v?.nama_varian || 'Regular',
         category: m?.kategori?.nama_kategori || 'Lainnya',
+        description: m?.deskripsi || '',
         price: Number(row.harga_jual ?? 0),
         costPrice: Number(row.harga_pokok ?? 0),
         imagePath: m?.image_path || '',
@@ -436,6 +437,7 @@ export async function saveMenu(m) {
       const menuUpdate = {
         nama_menu: menuName,
         kategori_id: kat.kategori_id,
+        deskripsi: (m.description || '').trim() || null,
       };
 
       if (newImagePath) {
@@ -479,6 +481,7 @@ export async function saveMenu(m) {
     .insert({
       kategori_id: kat.kategori_id,
       nama_menu: menuName,
+      deskripsi: (m.description || '').trim() || null,
       status_menu: 'AKTIF',
       image_path: newImagePath,
     })

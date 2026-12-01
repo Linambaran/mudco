@@ -55,7 +55,7 @@ p { margin: 4px 0; }
 
 .field { display: grid; gap: 6px; font-size: 12px; font-weight: 600; margin-top: 10px; }
 .list > .field, .row > .field { margin-top: 0; }
-.field input, .field select, .opt input[type=number] { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; background: #fff; width: 100%; color: var(--ink); }
+.field input, .field select, .field textarea, .opt input[type=number] { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; background: #fff; width: 100%; color: var(--ink); }
 .field.bad input, .field.bad select { border-color: var(--red); background: #fff5f4; }
 .field.printer { margin: 0; min-width: 170px; } .field.printer select { padding: 8px; }
 .opt { display: flex; gap: 12px; align-items: center; background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 14px; cursor: pointer; }
@@ -137,3 +137,11 @@ p { margin: 4px 0; }
 .qty { position: absolute; top: 5px; right: 5px; display: flex; align-items: center; gap: 6px; padding: 3px; background: #fbefd0; border-radius: 99px; } /* one pill: − n +, the + stays where the lone + button is */
 .qty .plus { position: static; }
 .qty b { min-width: 22px; text-align: center; font-size: 13px; }
+
+/* Menu detail sheet */
+.menu { cursor: pointer; }
+.detail-img { width: 100%; aspect-ratio: 4 / 5; max-height: 50vh; object-fit: contain; background: #fff; border-radius: 16px; display: block; }
+.detail-ph { display: grid; place-items: center; background: #efe6da; color: #8b6b4f; font-weight: 800; font-size: 48px; }
+.detail-price { font-size: 20px; }
+.detail-step { justify-self: center; gap: 18px; }
+.field textarea { resize: vertical; }

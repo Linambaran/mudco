@@ -84,6 +84,7 @@ function MenuTab() {
         category: '',
         price: '',
         costPrice: '',
+        description: '',
         imagePath: '',
       })}
     >
@@ -297,6 +298,15 @@ function MenuForm({ init, onClose }) {
             min="0"
             value={f.costPrice}
             onChange={set('costPrice')}
+          />
+        </Field>
+
+        <Field label="Deskripsi (opsional)">
+          <textarea
+            rows="3"
+            maxLength="300"
+            value={f.description || ''}
+            onChange={set('description')}
           />
         </Field>
 
