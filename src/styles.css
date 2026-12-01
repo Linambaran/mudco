@@ -134,8 +134,10 @@ p { margin: 4px 0; }
 .how b { display: block; } .how small { font-size: 13px; }
 .sticker svg { display: block; width: 100%; max-width: 320px; margin: 0 auto 12px; }
 
-/* Phones: price on its own line, quantity stepper centred under it. Desktop/tablet keep price + stepper side by side. */
-@media (max-width: 1000px) {
+/* Phones: price on its own line, quantity stepper almost full width and centred under it. Desktop/tablet keep price + stepper side by side. */
+@media (max-width: 400px) {
   .menu .row { justify-content: center; }
   .menu .row > span:first-child { flex-basis: 100%; }
+  .menu .step { flex-basis: 90%; justify-content: space-between; } /* almost full width, centred */
+  .menu .step button { width: 30px; height: 30px; }
 }
