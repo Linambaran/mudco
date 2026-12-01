@@ -43,18 +43,17 @@ export default function Menu({ tableId }) {
                   {m.imagePath
                     ? <img src={getMenuImageUrl(m.imagePath)} alt={m.name} />
                     : initials(m.name)}
-                  <button className="plus" disabled={!m.isAvailable} aria-label={'Tambah ' + m.name} onClick={() => setQty(m.id, n + 1)}><Icon n="plus" size={16} /></button>
+                  {n > 0
+                    ? <span className="qty">
+                      <button className="plus" aria-label={'Kurangi ' + m.name} onClick={() => n > 1 ? setQty(m.id, n - 1) : remove(m.id)}><Icon n="minus" size={16} /></button>
+                      <b>{n}</b>
+                      <button className="plus" disabled={!m.isAvailable} aria-label={'Tambah lagi ' + m.name} onClick={() => setQty(m.id, n + 1)}><Icon n="plus" size={16} /></button>
+                    </span>
+                    : <button className="plus" disabled={!m.isAvailable} aria-label={'Tambah ' + m.name} onClick={() => setQty(m.id, n + 1)}><Icon n="plus" size={16} /></button>}
                 </div>
                 <b>{m.name}</b>
                 <div className={m.isAvailable ? 't-ok' : 't-no'}>{m.isAvailable ? 'Tersedia' : 'Habis'}</div>
-                <div className="row between">
-                  <span>{rp(m.price)}</span>
-                  {n > 0 && <span className="step">
-                    <button aria-label={'Kurangi ' + m.name} onClick={() => n > 1 ? setQty(m.id, n - 1) : remove(m.id)}><Icon n="minus" size={14} /></button>
-                    <b>{n}</b>
-                    <button aria-label={'Tambah lagi ' + m.name} onClick={() => setQty(m.id, n + 1)}><Icon n="plus" size={14} /></button>
-                  </span>}
-                </div>
+                <div>{rp(m.price)}</div>
               </div>
             );
           })}</div>
