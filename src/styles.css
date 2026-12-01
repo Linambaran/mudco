@@ -133,3 +133,9 @@ p { margin: 4px 0; }
 .how-n { width: 30px; height: 30px; border-radius: 50%; background: var(--brown); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
 .how b { display: block; } .how small { font-size: 13px; }
 .sticker svg { display: block; width: 100%; max-width: 320px; margin: 0 auto 12px; }
+
+/* Phones: price on its own line, quantity stepper centred under it. Desktop/tablet keep price + stepper side by side. */
+@media (max-width: 400px) {
+  .menu .row { justify-content: center; }
+  .menu .row > span:first-child { flex-basis: 100%; }
+}
