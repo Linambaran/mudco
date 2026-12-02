@@ -35,6 +35,8 @@ function toApiError(error, fallbackCode = 'ERR-SYS-01') {
 const subs = new Set();
 let realtimeChannel = null;
 const emit = () => subs.forEach((fn) => fn());
+// Wrap every write: re-run all live queries afterwards (even on failure, e.g. an upload that succeeded before a later step threw).
+const touch = (fn) => async (...a) => { try { return await fn(...a); } finally { emit(); } };
 
 function ensureRealtime() {
   if (realtimeChannel) return;
@@ -50,6 +52,8 @@ function ensureRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'outlet_varian_menu' }, emit)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bahan_baku' }, emit)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meja' }, emit)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'kategori_menu' }, emit)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'mutasi_stok' }, emit)
     .subscribe();
 }
 
@@ -368,7 +372,7 @@ export async function getCategories() {
 }
 
 // Only empty categories can go: menus (even inactive ones) keep pointing at theirs. The FK (on delete restrict) is the backstop.
-export async function deleteCategory(id) {
+async function _deleteCategory(id) {
   need('manageMenu');
   const { count, error: cErr } = await supabase.from('menu').select('menu_id', { count: 'exact', head: true }).eq('kategori_id', id);
   if (cErr) throw toApiError(cErr);
@@ -377,7 +381,7 @@ export async function deleteCategory(id) {
   if (error) throw toApiError(error);
 }
 
-export async function saveMenu(m) {
+async function _saveMenu(m) {
   need('manageMenu');
 
   const bad = MenuItem.fieldsBermasalah(m);
@@ -519,7 +523,7 @@ export async function saveMenu(m) {
   if (ovErr) throw toApiError(ovErr);
 }
 
-export async function setAvailable(id, v) {
+async function _setAvailable(id, v) {
   need('manageMenu');
   const { outletId } = await getContext();
   const { error } = await supabase
@@ -528,10 +532,9 @@ export async function setAvailable(id, v) {
     .eq('outlet_id', outletId)
     .eq('varian_id', id);
   if (error) throw toApiError(error);
-  emit();
 }
 
-export async function setActive(id, v) {
+async function _setActive(id, v) {
   need('manageMenu');
   const status = v ? 'AKTIF' : 'NONAKTIF';
   const { data: variant, error: fetchErr } = await supabase
@@ -552,10 +555,9 @@ export async function setActive(id, v) {
     .update({ status_menu: status })
     .eq('menu_id', variant.menu_id);
   if (menuErr) throw toApiError(menuErr);
-  emit();
 }
 
-export async function deleteMenu(id) {
+async function _deleteMenu(id) {
   need('manageMenu');
   // BR-35: soft delete only if ever ordered
   const { count, error: countErr } = await supabase
@@ -651,7 +653,7 @@ function mapOrderRow(row) {
   };
 }
 
-export async function createOrder({ qrCode, paymentMethod, items, customerName, customerPhone }) {
+async function _createOrder({ qrCode, paymentMethod, items, customerName, customerPhone }) {
   const token = String(qrCode || '').trim();
   if (!token) throw new ApiError('ERR-VAL-01', 'QR Code tidak valid');
   if (!Array.isArray(items) || items.length === 0) throw new ApiError('ERR-VAL-03');
@@ -777,7 +779,7 @@ async function fetchSingleOrderForDomain(orderId) {
   return mapOrderRow(data);
 }
 
-export async function confirmPayment(orderId, uangDiterima) {
+async function _confirmPayment(orderId, uangDiterima) {
   const { user: kasir } = need('confirmPayment');
   const mapped = await fetchSingleOrderForDomain(orderId);
   const pesanan = Pesanan.from(mapped);
@@ -793,7 +795,7 @@ export async function confirmPayment(orderId, uangDiterima) {
   return { printStatus: cetak.status, message: pesan, nota: cetak.teks };
 }
 
-export async function reprint(orderId) {
+async function _reprint(orderId) {
   need('reprint');
   const mapped = await fetchSingleOrderForDomain(orderId);
   if (!mapped.tx) throw new ApiError('ERR-BIZ-01');
@@ -801,13 +803,13 @@ export async function reprint(orderId) {
   return status;
 }
 
-export async function setPrintStatus(orderId, status) {
+async function _setPrintStatus(orderId, status) {
   need('reprint');
   // Safe no-op if optional status_cetak column is not added to pembayaran
   await supabase.from('pembayaran').update({ status_cetak: status }).eq('pesanan_id', orderId);
 }
 
-export async function setStatus(orderId, to) {
+async function _setStatus(orderId, to) {
   need('setStatus');
   const { error } = await supabase.rpc('ubah_status_pesanan', {
     p_pesanan_id: orderId,
@@ -853,7 +855,8 @@ export async function getStock() {
         stok_sesudah,
         tanggal_mutasi,
         alasan,
-        bahan:bahan_id ( nama_bahan )
+        bahan:bahan_id ( nama_bahan ),
+        akun:akun_pencatat_id ( username )
       `)
       .eq('gudang_id', gudangId)
       .order('tanggal_mutasi', { ascending: false })
@@ -887,6 +890,7 @@ export async function getStock() {
       id: m.mutasi_id,
       ingredientId: m.bahan_id,
       name: m.bahan?.nama_bahan || '',
+      username: m.akun?.username || '',
       changeType: m.jenis_mutasi,
       quantity: Number(m.jumlah_mutasi),
       before: Number(m.stok_sebelum),
@@ -897,7 +901,7 @@ export async function getStock() {
   };
 }
 
-export async function saveIngredient(i) {
+async function _saveIngredient(i) {
   need('manageStock');
   const bad = BahanBaku.fieldsBermasalah(i);
   if (bad.length) throw new ApiError('ERR-VAL-10', undefined, bad);
@@ -955,7 +959,7 @@ export async function saveIngredient(i) {
   if (insStokErr) throw toApiError(insStokErr);
 }
 
-export async function setIngredientActive(id, isActive) {
+async function _setIngredientActive(id, isActive) {
   need('manageStock');
   // BR-37: deactivate, never delete
   const { error } = await supabase
@@ -965,7 +969,7 @@ export async function setIngredientActive(id, isActive) {
   if (error) throw toApiError(error);
 }
 
-export async function addStock({ ingredientId, changeType, quantity, reason }) {
+async function _addStock({ ingredientId, changeType, quantity, reason }) {
   need('manageStock');
   const { gudangId } = await getContext();
   const { data, error } = await supabase.rpc('catat_stok', {
@@ -1006,7 +1010,7 @@ export async function listTables() {
 }
 
 // Adds `count` tables numbered after the current highest one, each with a random kode_qr (same format as seed.sql).
-export async function addTables(count) {
+async function _addTables(count) {
   need('manageTables');
   const n = Number(count);
   if (!Number.isInteger(n) || n < 1 || n > 50) throw new ApiError('ERR-VAL-13');
@@ -1026,7 +1030,7 @@ export async function addTables(count) {
 }
 
 // Deactivate, never delete: old orders keep pointing at the table. cari_meja / buat_pesanan reject NONAKTIF.
-export async function setTableActive(id, active) {
+async function _setTableActive(id, active) {
   need('manageTables');
   const { error } = await supabase.from('meja').update({ status_meja: active ? 'TERSEDIA' : 'NONAKTIF' }).eq('meja_id', id);
   if (error) throw toApiError(error);
@@ -1046,9 +1050,13 @@ export async function getReport(from, to) {
     .select(`
       pembayaran_id,
       total_pembayaran,
+      metode_pembayaran,
       waktu_pembayaran,
       pesanan:pesanan_id (
         pesanan_id,
+        nomor_antrean,
+        nama_pelanggan,
+        meja:meja_id ( nomor_meja ),
         detail_pesanan (
           varian_id,
           jumlah,
@@ -1062,7 +1070,8 @@ export async function getReport(from, to) {
     `)
     .eq('status_pembayaran', 'LUNAS')
     .gte('waktu_pembayaran', startIso)
-    .lte('waktu_pembayaran', endIso);
+    .lte('waktu_pembayaran', endIso)
+    .order('waktu_pembayaran', { ascending: false });
 
   if (error) throw toApiError(error);
 
@@ -1111,7 +1120,33 @@ export async function getReport(from, to) {
     totalRevenue,
     totalCost: 0,
     estimatedProfit: totalRevenue,
+    payments: (data || []).map((tx) => ({
+      id: tx.pembayaran_id,
+      time: new Date(tx.waktu_pembayaran).getTime(),
+      number: tx.pesanan?.nomor_antrean != null ? `OR${String(tx.pesanan.nomor_antrean).padStart(4, '0')}` : '',
+      table: tx.pesanan?.meja?.nomor_meja ?? '',
+      customer: tx.pesanan?.nama_pelanggan || '',
+      method: tx.metode_pembayaran,
+      total: Number(tx.total_pembayaran ?? 0),
+    })),
     menus: Object.values(byMenu).sort((a, b) => b.qtySold - a.qtySold),
     history: Object.values(byDate).sort((a, b) => b.date.localeCompare(a.date)),
   };
 }
+
+// ---------- writes (each refreshes every live screen when done) ----------
+export const deleteCategory = touch(_deleteCategory);
+export const saveMenu = touch(_saveMenu);
+export const setAvailable = touch(_setAvailable);
+export const setActive = touch(_setActive);
+export const deleteMenu = touch(_deleteMenu);
+export const createOrder = touch(_createOrder);
+export const confirmPayment = touch(_confirmPayment);
+export const reprint = touch(_reprint);
+export const setPrintStatus = touch(_setPrintStatus);
+export const setStatus = touch(_setStatus);
+export const saveIngredient = touch(_saveIngredient);
+export const setIngredientActive = touch(_setIngredientActive);
+export const addStock = touch(_addStock);
+export const addTables = touch(_addTables);
+export const setTableActive = touch(_setTableActive);

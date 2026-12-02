@@ -80,8 +80,9 @@ function StockForm({ init, ingredients, onClose }) {
     e.preventDefault();
     try {
       const r = await addStock(f);
-      toast(`Stok ${r.name} diperbarui: ${r.stockQty} ${r.unit}`, 'ok');
-      if (r.lowStock) toast(`Peringatan: stok ${r.name} menipis`, 'warn'); // BR-41
+      const { name, unit } = ingredients.find(i => i.id === f.ingredientId); // addStock returns only qty/lowStock
+      toast(`Stok ${name} diperbarui: ${r.stockQty} ${unit}`, 'ok');
+      if (r.lowStock) toast(`Peringatan: stok ${name} menipis`, 'warn'); // BR-41
       onClose();
     } catch (e) { setBad(true); toast(e.message); }
   };
