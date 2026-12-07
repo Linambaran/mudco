@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { addStock, getStock, saveIngredient, setIngredientActive } from '../api.supabase.js';
 import { Badge, Field, Icon, Modal, OWNER_NAV, Staff, State, act, dt, toast, useLive } from '../ui.jsx';
 
+const UNITS = ['gram', 'ml', 'pcs'];
 const dayOf = t => new Date(t).toLocaleDateString('sv-SE');
 
 export default function Stok() {
@@ -60,7 +61,7 @@ function IngredientForm({ init, onClose }) {
     <Modal title={f.id ? 'Ubah Bahan Baku' : 'Tambah Bahan Baku'} onClose={onClose}>
       <form className="list" onSubmit={e => { e.preventDefault(); run(() => saveIngredient(f), f.id ? `Bahan ${f.name.trim()} diperbarui` : `Bahan ${f.name.trim()} ditambahkan`); }}>
         <Field label="Nama Bahan" bad={bad.includes('name')}><input value={f.name} onChange={set('name')} /></Field>
-        <Field label="Satuan (gram, ml, pcs…)" bad={bad.includes('unit')}><input value={f.unit} onChange={set('unit')} /></Field>
+        <Field label="Satuan" bad={bad.includes('unit')}><select value={f.unit} onChange={set('unit')}><option value="" disabled>Pilih satuan</option>{UNITS.map(u => <option key={u}>{u}</option>)}</select></Field>
         {f.id
           ? <p className="muted">Stok saat ini: <b>{f.stockQty} {f.unit}</b>. Ubah stok lewat tombol “Stok” agar tercatat di riwayat.</p>
           : <Field label="Stok Awal (≥ 0)" bad={bad.includes('stockQty')}><input type="number" min="0" value={f.stockQty} onChange={set('stockQty')} /></Field>}
