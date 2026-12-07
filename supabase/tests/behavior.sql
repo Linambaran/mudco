@@ -81,6 +81,9 @@ begin
   select count(*) into n from mutasi_stok where bahan_id = susu and stok_sebelum is not null; assert n = 2, 'two mutasi rows';
   assert (select jumlah_mutasi from mutasi_stok where bahan_id = susu order by tanggal_mutasi desc, stok_sesudah desc limit 1) = 500, 'delta of the adjustment (3500 -> 4000)';
   assert (select akun_pencatat_id from mutasi_stok limit 1) = pemilik, 'recorded by the owner';
+  perform set_stok_minimum(gudang, susu, 123); assert (select stok_minimum from stok where bahan_id = susu) = 123, 'set_stok_minimum updates';
+  begin perform set_stok_minimum(gudang, susu, -1); assert false; exception when others then assert sqlerrm like 'ERR-VAL-10:%', sqlerrm; end;
+  begin insert into bahan_baku (cafe_id, nama_bahan, satuan_dasar) select cafe_id, 'x', 'Gram' from bahan_baku limit 1; assert false; exception when check_violation then null; end;
   begin update stok set jumlah_stok = 9; assert false; exception when insufficient_privilege then null; end; -- direct stock edits bypass history
   begin update stok set jumlah_stok = -1 where false; exception when others then null; end;
   update outlet_varian_menu set harga_jual = 16000 where varian_id = americano;                              -- owner edits master data directly

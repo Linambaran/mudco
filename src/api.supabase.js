@@ -927,11 +927,9 @@ async function _saveIngredient(i) {
     if (bahanErr) throw toApiError(bahanErr);
 
     // Update minimum threshold only; stock quantity changes exclusively via addStock (BR-39)
-    const { error: stokErr } = await supabase
-      .from('stok')
-      .update({ stok_minimum: Number(i.minStock) })
-      .eq('gudang_id', gudangId)
-      .eq('bahan_id', i.id);
+    const { error: stokErr } = await supabase.rpc('set_stok_minimum', {
+      p_gudang_id: gudangId, p_bahan_id: i.id, p_minimum: Number(i.minStock),
+    });
     if (stokErr) throw toApiError(stokErr);
     return;
   }
@@ -948,15 +946,11 @@ async function _saveIngredient(i) {
     .single();
   if (insBahanErr) throw toApiError(insBahanErr);
 
-  const { error: insStokErr } = await supabase
-    .from('stok')
-    .insert({
-      gudang_id: gudangId,
-      bahan_id: newBahan.bahan_id,
-      jumlah_stok: Number(i.stockQty ?? 0),
-      stok_minimum: Number(i.minStock ?? 0),
-    });
+  const { error: insStokErr } = await supabase.rpc('set_stok_minimum', {
+    p_gudang_id: gudangId, p_bahan_id: newBahan.bahan_id, p_minimum: Number(i.minStock ?? 0),
+  });
   if (insStokErr) throw toApiError(insStokErr);
+  if (Number(i.stockQty) > 0) await _addStock({ ingredientId: newBahan.bahan_id, changeType: 'STOK_MASUK', quantity: i.stockQty, reason: 'Stok awal' });
 }
 
 async function _setIngredientActive(id, isActive) {
