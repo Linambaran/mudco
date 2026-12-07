@@ -8,11 +8,11 @@ update auth.users set email = case id when '00000000-0000-0000-0000-00000000000a
 do $$
 declare
   kasir uuid := '00000000-0000-0000-0000-00000000000a'; barista uuid := '00000000-0000-0000-0000-00000000000b'; pemilik uuid := '00000000-0000-0000-0000-00000000000c';
-  kode text; americano uuid; cheese uuid; gudang uuid; susu uuid; r jsonb; r2 jsonb; n int; msg text; oid1 uuid; oid2 uuid;
+  kode text; kode2 text; americano uuid; cheese uuid; gudang uuid; susu uuid; r jsonb; r2 jsonb; n int; msg text; oid1 uuid; oid2 uuid;
   procedure_dummy int;
 begin
   assert (select count(*) from akun) = 3, 'link_staff: 3 akun (idempotent)';
-  select kode_qr into kode from meja where nomor_meja = 3;
+  select kode_qr into kode from meja where nomor_meja = 3; select kode_qr into kode2 from meja where nomor_meja = 4;
   select varian_id into americano from varian_menu vm join menu m on m.menu_id = vm.menu_id where m.nama_menu = 'Americano';
   select varian_id into cheese from varian_menu vm join menu m on m.menu_id = vm.menu_id where m.nama_menu = 'Cheesecake';
   select gudang_id into gudang from gudang; select bahan_id into susu from bahan_baku where nama_bahan = 'Susu';
@@ -35,7 +35,8 @@ begin
   begin perform buat_pesanan(kode, 'TUNAI', jsonb_build_array(jsonb_build_object('varian_id', 'bukan-uuid', 'jumlah', 1))); assert false; exception when others then assert sqlerrm like 'ERR-REQ-01:%', sqlerrm; end;
   r  := buat_pesanan(kode, 'TUNAI', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 2, 'harga', 1))); -- client price is ignored
   assert (r->>'total_pembayaran')::numeric = 30000 and (r->>'nomor_antrean')::int = 1 and r->>'status_pesanan' = 'MENUNGGU', r::text;
-  r2 := buat_pesanan(kode, 'QRIS', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 1)));
+  begin perform buat_pesanan(kode, 'QRIS', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 1))); assert false; exception when others then assert sqlerrm like 'ERR-BIZ-04:%', sqlerrm; end; -- table hold: first order unpaid
+  r2 := buat_pesanan(kode2, 'QRIS', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 1))); -- another table is not blocked
   assert (r2->>'nomor_antrean')::int = 2, 'queue number increments';
   oid1 := (r->>'pesanan_id')::uuid; oid2 := (r2->>'pesanan_id')::uuid;
   assert (lihat_pesanan(oid1)->>'status_pesanan') = 'MENUNGGU' and jsonb_array_length(lihat_pesanan(oid1)->'items') = 1, 'lihat_pesanan';
@@ -95,5 +96,28 @@ begin
   assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 5, 'realtime publication has 5 tables';
   begin insert into stok (gudang_id, bahan_id, jumlah_stok) values (gudang, susu, -5); assert false; exception when unique_violation or check_violation then null; end;
   begin insert into detail_pesanan (pesanan_id, varian_id, harga_saat_transaksi, jumlah, subtotal) values (oid1, americano, 1, 21, 1); assert false; exception when check_violation then null; end;
+  -- ===== table hold, kasir cancel, expiry =====
+  perform set_config('role', 'anon', true); perform set_config('request.jwt.claim.sub', '', true);
+  begin perform buat_pesanan(kode2, 'TUNAI', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 1))); assert false; exception when others then assert sqlerrm like 'ERR-BIZ-04:%', sqlerrm; end; -- table 4: oid2 unpaid
+  execute 'reset role';
+  perform set_config('request.jwt.claim.sub', kasir::text, true); perform set_config('role', 'authenticated', true);
+  begin perform batalkan_pesanan(oid1); assert false; exception when others then assert sqlerrm like 'ERR-BIZ-02:%', sqlerrm; end; -- already paid
+  r := batalkan_pesanan(oid2); assert r->>'status_pesanan' = 'BATAL', r::text;
+  begin perform batalkan_pesanan(oid2); assert false; exception when others then assert sqlerrm like 'ERR-BIZ-05:%', sqlerrm; end;
+  begin perform konfirmasi_pembayaran(oid2); assert false; exception when others then assert sqlerrm like 'ERR-BIZ-05:%', sqlerrm; end;
+  assert (select status_pembayaran from pembayaran where pesanan_id = oid2) = 'BATAL', 'payment BATAL too';
+  perform set_config('request.jwt.claim.sub', barista::text, true);
+  assert (select count(*) from pesanan where status_pesanan = 'BATAL') = 0, 'barista never sees cancelled orders';
+  begin perform batalkan_pesanan(oid1); assert false; exception when others then assert sqlerrm like 'ERR-AUTH-04:%', sqlerrm; end;
+  execute 'reset role';
+  perform set_config('role', 'anon', true); perform set_config('request.jwt.claim.sub', '', true);
+  r := buat_pesanan(kode2, 'TUNAI', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 1))); -- cancelled order released the table
+  execute 'reset role';
+  update pesanan set waktu_pesanan = now() - interval '20 minutes' where pesanan_id = (r->>'pesanan_id')::uuid;
+  perform set_config('role', 'anon', true);
+  r2 := buat_pesanan(kode2, 'TUNAI', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 1))); -- old unpaid order expired, table free
+  execute 'reset role';
+  assert (select status_pesanan from pesanan where pesanan_id = (r->>'pesanan_id')::uuid) = 'BATAL', 'expired order is BATAL';
+  assert kedaluwarsakan_pesanan() = 0, 'nothing else to expire';
   raise notice 'ALL CHECKS PASSED';
 end $$;

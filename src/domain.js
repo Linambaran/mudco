@@ -275,11 +275,12 @@ export class Pengguna {
 }
 export class Kasir extends Pengguna {
   get role() { return 'KASIR'; } // OVERRIDING
-  hakAkses() { return ['listOrders', 'confirmPayment', 'reprint']; } // OVERRIDING (RBAC, FR-013)
+  hakAkses() { return ['listOrders', 'confirmPayment', 'cancelOrder', 'reprint']; } // OVERRIDING (RBAC, FR-013)
 
   // ASSOCIATION: Kasir does not own a Pesanan; it only meets one through the parameter.
   // Both objects live on their own (FR-010).
   konfirmasi(pesanan, pembayaran) {
+    if (pesanan.status === 'BATAL') throw new ApiError('ERR-BIZ-05');
     if (pesanan.status !== 'MENUNGGU') throw new ApiError('ERR-BIZ-02'); // BR-23
     const hasil = pembayaran.proses(); // POLYMORPHISM: Tunai or QRIS, the cashier does not care
     pesanan.ubahStatus('DIBAYAR');

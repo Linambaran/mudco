@@ -795,6 +795,13 @@ async function _confirmPayment(orderId, uangDiterima) {
   return { printStatus: cetak.status, message: pesan, nota: cetak.teks };
 }
 
+async function _cancelOrder(orderId) {
+  need('cancelOrder');
+  const { error } = await supabase.rpc('batalkan_pesanan', { p_pesanan_id: orderId });
+  if (error) throw toApiError(error);
+  return true;
+}
+
 async function _reprint(orderId) {
   need('reprint');
   const mapped = await fetchSingleOrderForDomain(orderId);
@@ -1136,6 +1143,7 @@ export const setActive = touch(_setActive);
 export const deleteMenu = touch(_deleteMenu);
 export const createOrder = touch(_createOrder);
 export const confirmPayment = touch(_confirmPayment);
+export const cancelOrder = touch(_cancelOrder);
 export const reprint = touch(_reprint);
 export const setPrintStatus = touch(_setPrintStatus);
 export const setStatus = touch(_setStatus);
