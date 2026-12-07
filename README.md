@@ -158,3 +158,7 @@ The old `scripts/http-server.mjs`, `scripts/http-check.mjs` and `mudco.postman_c
 - Only use the publishable/anon key in browser and Postman requests.
 - RLS and Storage policies—not hidden frontend controls—must enforce permissions.
 - Use a separate Supabase staging project for destructive or write-enabled testing.
+
+## Project Members
+- Linambaran Faradha Qisthas (L0224022)
+
