@@ -69,9 +69,9 @@ p { margin: 4px 0; }
 .badge { border-radius: 99px; padding: 3px 10px; font-size: 10px; font-weight: 700; white-space: nowrap; background: #eee; }
 .badge.MENUNGGU { background: #fff3d6; color: #9a6a00; } .badge.DIBAYAR { background: #e3eeff; color: #1d4ed8; }
 .badge.DIPROSES { background: #ffe9d6; color: #b45309; } .badge.SELESAI { background: #ddf3e4; color: #166534; }
-.badge.GAGAL { background: #fde4e1; color: var(--red); }
+.badge.BATAL { background: #eee; color: #666; } .badge.GAGAL { background: #fde4e1; color: var(--red); }
 .ocard { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--c, #ccc); border-radius: 14px; padding: 12px; gap: 6px; }
-.ocard.MENUNGGU { --c: #f2b544; } .ocard.DIBAYAR { --c: #3b82f6; } .ocard.DIPROSES { --c: #f97316; } .ocard.SELESAI { --c: #22a05a; }
+.ocard.MENUNGGU { --c: #f2b544; } .ocard.DIBAYAR { --c: #3b82f6; } .ocard.DIPROSES { --c: #f97316; } .ocard.SELESAI { --c: #22a05a; } .ocard.BATAL { --c: #bbb; opacity: .7; }
 .items { margin: 0; padding-left: 18px; }
 
 .okcircle { width: 64px; height: 64px; border-radius: 50%; background: #22a05a; color: #fff; display: grid; place-items: center; margin: 12px auto; }

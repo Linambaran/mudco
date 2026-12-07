@@ -1,10 +1,10 @@
 // SCR-04 Dashboard Pesanan Kasir — /kasir/pesanan
 import { useEffect, useRef, useState } from 'react';
-import { MSG, confirmPayment, getPrinter, listOrders, reprint, setPrinter } from '../api.supabase.js';
+import { MSG, cancelOrder, confirmPayment, getPrinter, listOrders, reprint, setPrinter } from '../api.supabase.js';
 import { Badge, Icon, Modal, Receipt, STATUS_LABEL, Staff, State, act, beep, dt, hhmm, rp, toast, useLive } from '../ui.jsx';
 
-const FILTERS = ['SEMUA', 'MENUNGGU', 'DIBAYAR', 'DIPROSES', 'SELESAI'];
-const SHORT = { SEMUA: 'Semua', MENUNGGU: 'Menunggu', DIBAYAR: 'Dibayar', DIPROSES: 'Diproses', SELESAI: 'Selesai' };
+const FILTERS = ['SEMUA', 'MENUNGGU', 'DIBAYAR', 'DIPROSES', 'SELESAI', 'BATAL'];
+const SHORT = { SEMUA: 'Semua', MENUNGGU: 'Menunggu', DIBAYAR: 'Dibayar', DIPROSES: 'Diproses', SELESAI: 'Selesai', BATAL: 'Batal' };
 
 export default function Kasir() {
   const q = useLive(listOrders);
@@ -27,6 +27,10 @@ export default function Kasir() {
     if (r.printStatus === 'GAGAL') return toast(MSG['ERR-SYS-04'], 'warn'); // payment stays valid (BR-27)
     toast('Pembayaran dikonfirmasi, nota dicetak', 'ok');
     printNow();
+  };
+  const cancel = async o => {
+    if (!window.confirm(`Batalkan pesanan ${o.number}? Meja ${o.tableNumber} bisa memesan lagi.`)) return;
+    if (await act(() => cancelOrder(o.id))) { toast(`Pesanan ${o.number} dibatalkan`, 'ok'); setSel(null); }
   };
   const again = async o => {
     const s = await act(() => reprint(o.id));
@@ -71,6 +75,7 @@ export default function Kasir() {
               </tbody></table>
               <div>Metode: <b>{sel.paymentMethod === 'QRIS' ? 'QRIS statis (verifikasi manual di mutasi/notifikasi bank)' : 'Tunai (terima langsung)'}</b></div>
               {sel.status === 'MENUNGGU' && <button className="btn green" onClick={() => confirm(sel)}>Konfirmasi Pembayaran</button>}
+              {sel.status === 'MENUNGGU' && <button className="btn ghost" onClick={() => cancel(sel)}>Batalkan Pesanan</button>}
               {sel.tx && <div className="row between">
                 <span>Status cetak: <Badge s={sel.tx.printStatus === 'BERHASIL' ? 'SELESAI' : 'GAGAL'}>{sel.tx.printStatus}</Badge></span>
                 {sel.tx.printStatus === 'GAGAL' && <button className="btn sm" onClick={() => again(sel)}><Icon n="printer" size={14} /> Cetak Ulang</button>}

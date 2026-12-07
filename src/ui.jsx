@@ -5,7 +5,7 @@ import { MSG, getSession, logout, subscribe } from './api.supabase.js';
 export const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
 export const hhmm = t => !t ? '–' : new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
 export const dt = t => new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-export const STATUS_LABEL = { MENUNGGU: 'MENUNGGU PEMBAYARAN', DIBAYAR: 'DIBAYAR', DIPROSES: 'DIPROSES', SELESAI: 'SELESAI' };
+export const STATUS_LABEL = { MENUNGGU: 'MENUNGGU PEMBAYARAN', DIBAYAR: 'DIBAYAR', DIPROSES: 'DIPROSES', SELESAI: 'SELESAI', BATAL: 'DIBATALKAN' };
 export const OWNER_NAV = [
   { to: '/pemilik/dashboard', icon: 'chart', label: 'Laporan' },
   { to: '/pemilik/dashboard?tab=menu', icon: 'grid', label: 'Menu' },
