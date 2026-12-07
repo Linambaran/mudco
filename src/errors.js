@@ -17,6 +17,8 @@ export const MSG = {
   'ERR-BIZ-01': 'Pesanan tidak tersedia',
   'ERR-BIZ-02': 'Pesanan ini sudah dikonfirmasi sebelumnya',
   'ERR-BIZ-03': 'Mulai proses pesanan terlebih dahulu',
+  'ERR-BIZ-04': 'Meja ini masih punya pesanan yang belum dibayar. Selesaikan pembayaran di kasir dulu',
+  'ERR-BIZ-05': 'Pesanan sudah dibatalkan',
   'ERR-AUTH-01': 'Anda harus login untuk mengakses halaman ini',
   'ERR-AUTH-02': 'Username atau password salah',
   'ERR-AUTH-03': 'Akun dikunci. Coba lagi dalam 15 menit',
