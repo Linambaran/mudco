@@ -21,7 +21,7 @@ A React 19 + Vite application for QR-based cafe ordering and staff operations. T
 - A menu can have a **recipe**: the ingredients and amounts that **one portion** uses. Owners edit it in the menu form ("Resep"). It is stored in `resep` / `detail_resep` (one active recipe per menu variant) and saved through the RPC `simpan_resep`.
 - When an order is placed, `buat_pesanan` deducts stock for every line (recipe amount × quantity) and logs a `PEMAKAIAN` row in `mutasi_stok`. If any ingredient is short, the whole order is rejected with `ERR-VAL-04` and nothing is deducted.
 - A cancelled order (cashier: `batalkan_pesanan`) or an expired one (unpaid for more than 15 minutes) gives its stock back (`STOK_MASUK`, reason "Pesanan dibatalkan").
-- A menu with a recipe turns **Habis** automatically when any of its ingredients is below the amount one portion needs. It turns **Tersedia** again after a restock, a cancelled/expired order or a recipe edit. Menus without a recipe keep the owner's manual Tersedia/Habis switch (for menus with a recipe the switch is overridden at the next stock change).
+- A menu with a recipe turns **Habis** automatically when any of its ingredients is below the amount one portion needs. It turns **Tersedia** again after a restock, a cancelled/expired order or a recipe edit. Menus without a recipe keep the owner's manual Tersedia/Habis switch (for menus with a recipe the switch is overridden at the next stock change). The owner **cannot** switch such a menu to Tersedia while one of its ingredients is short for one portion (`ERR-BIZ-06`, enforced by a trigger); setting Habis is always allowed.
 - Stock is never written directly by the browser: quantities change only through `buat_pesanan`, `catat_stok` and the cancel/expiry functions, and the minimum stock through `set_stok_minimum`.
 - Orders created before migration `0007` did not deduct stock, so cancelling them returns nothing.
 
@@ -73,6 +73,7 @@ Migrations after the base schema:
 | `0005_owner_ingredient_stock.sql` | `set_stok_minimum`; ingredient units limited to `gram`, `ml`, `pcs` |
 | `0006_table_hold_cancel.sql` | `BATAL` status, table hold while an order is unpaid, cashier cancel, 15-minute expiry |
 | `0007_resep_stok_otomatis.sql` | recipes: automatic stock deduction, stock give-back on cancel/expiry, automatic Habis (re-defines `buat_pesanan`, `catat_stok`, `batalkan_pesanan`, `kedaluwarsakan_pesanan`) |
+| `0008_jaga_ketersediaan.sql` | trigger: a menu with a recipe cannot be set to Tersedia by hand while an ingredient is short |
 
 `supabase/cron_batal.sql` is optional: it schedules the expiry job every minute with `pg_cron` (enable the extension first). Without it, expired orders are cancelled the next time their table orders.
 
@@ -182,4 +183,6 @@ The old `scripts/http-server.mjs`, `scripts/http-check.mjs` and `mudco.postman_c
 
 ## Project Members
 - Linambaran Faradha Qisthas (L0224022)
+- Medina Amry Safarida (L0225038)
 - Rizka Zalikha Putri Istiwantoro (L0225045)
+- Sari Nugraheni Setiasih (L0225048)

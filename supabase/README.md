@@ -11,6 +11,7 @@ Skema ini dihasilkan langsung dari **Daftar Entitas Per Modul** (65 entitas, 9 m
 | `migrations/0005_owner_ingredient_stock.sql` | `set_stok_minimum` (pemilik tidak menulis `stok` langsung); `satuan_dasar` hanya `gram`, `ml`, `pcs` |
 | `migrations/0006_table_hold_cancel.sql` | status `BATAL`, meja tertahan selama pesanannya belum dibayar, `batalkan_pesanan` (kasir), kedaluwarsa 15 menit |
 | `migrations/0007_resep_stok_otomatis.sql` | resep per menu (`simpan_resep`): stok berkurang otomatis saat pesanan dibuat, kembali saat dibatalkan/kedaluwarsa, menu otomatis **Habis** bila bahan kurang untuk 1 porsi |
+| `migrations/0008_jaga_ketersediaan.sql` | trigger: menu yang punya resep tidak bisa diset **Tersedia** manual selama ada bahan yang kurang untuk 1 porsi (`ERR-BIZ-06`); set Habis selalu boleh |
 | `cron_batal.sql` | opsional: jadwal `pg_cron` tiap menit untuk membatalkan pesanan kedaluwarsa (aktifkan ekstensi pg_cron dulu) |
 | `seed.sql` | 1 cafe, 1 outlet, 10 meja (kode QR acak), 12 menu, 5 bahan baku, 3 role |
 | `link_staff.sql` | menghubungkan 3 user Supabase Auth ke tabel `akun` |
@@ -18,7 +19,7 @@ Skema ini dihasilkan langsung dari **Daftar Entitas Per Modul** (65 entitas, 9 m
 | `tests/` | `./supabase/tests/run.sh` menguji role, RLS, alur pesanan, stok di Postgres lokal |
 
 ## Cara memasang
-1. Supabase Dashboard > **SQL Editor**: jalankan `0001_schema.sql` sampai `0007_resep_stok_otomatis.sql` secara berurutan, lalu `seed.sql`. Atau `supabase db push`.
+1. Supabase Dashboard > **SQL Editor**: jalankan `0001_schema.sql` sampai `0008_jaga_ketersediaan.sql` secara berurutan, lalu `seed.sql`. Atau `supabase db push`.
 2. **Authentication > Users > Add user** (centang *Auto Confirm User*): `kasir@mudco.local` / `kasir1234`, `barista@mudco.local` / `barista1234`, `pemilik@mudco.local` / `pemilik1234`. Lalu jalankan `link_staff.sql`.
 3. Kode QR tiap meja: `select nomor_meja, kode_qr from meja order by nomor_meja;` (QR mencetak `https://DOMAIN/order/<kode_qr>`).
 4. Image Upload untuk Pemilik: jalankan `pemilik_up_image.sql`.

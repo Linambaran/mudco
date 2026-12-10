@@ -158,7 +158,13 @@ begin
   -- owner restock fixes Habis
   update stok set jumlah_stok = 100 where bahan_id = susu; perform sinkron_ketersediaan((select outlet_id from gudang)); assert (select status_ketersediaan from outlet_varian_menu where varian_id = americano) = 'HABIS';
   perform set_config('request.jwt.claim.sub', pemilik::text, true); perform set_config('role', 'authenticated', true);
+  begin update outlet_varian_menu set status_ketersediaan = 'TERSEDIA' where varian_id = americano; assert false; exception when others then assert sqlerrm like 'ERR-BIZ-06: Menu belum bisa dibuka: stok Susu%', sqlerrm; end; -- 100 < 300: cannot be opened by hand
   perform catat_stok(gudang, susu, 'STOK_MASUK', 500);
+  execute 'reset role';
+  perform set_config('request.jwt.claim.sub', pemilik::text, true); perform set_config('role', 'authenticated', true);
+  update outlet_varian_menu set status_ketersediaan = 'HABIS' where varian_id = americano;     -- closing by hand is always allowed
+  update outlet_varian_menu set status_ketersediaan = 'TERSEDIA' where varian_id = americano;  -- 600 >= 300: opening is allowed again
+  update outlet_varian_menu set harga_jual = harga_jual where varian_id = americano;            -- unrelated edits are untouched
   execute 'reset role';
   assert (select status_ketersediaan from outlet_varian_menu where varian_id = americano) = 'TERSEDIA', 'restock turns Tersedia';
   -- removing the recipe returns the menu to manual control
