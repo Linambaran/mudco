@@ -182,6 +182,4 @@ The old `scripts/http-server.mjs`, `scripts/http-check.mjs` and `mudco.postman_c
 
 ## Project Members
 - Linambaran Faradha Qisthas (L0224022)
-- Medina Amry Safarida (L0225038)
 - Rizka Zalikha Putri Istiwantoro (L0225045)
-- Sari Nugraheni Setiasih (L0225048)
