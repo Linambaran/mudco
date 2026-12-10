@@ -40,7 +40,7 @@ export default function Stok() {
           </div>
           {hist.length
             ? <div className="scroll"><table className="tbl"><thead><tr><th>Waktu</th><th>Bahan</th><th>Jenis</th><th className="num">Jumlah</th><th>Oleh</th></tr></thead><tbody>
-              {hist.map(h => <tr key={h.id}><td>{dt(h.createdAt)}</td><td>{h.name}</td><td>{h.changeType === 'STOK_MASUK' ? 'Stok Masuk' : 'Penyesuaian'}</td><td className="num">{h.quantity > 0 ? '+' : ''}{h.quantity}</td><td>{h.username}</td></tr>)}
+              {hist.map(h => <tr key={h.id}><td>{dt(h.createdAt)}</td><td>{h.name}</td><td>{{ STOK_MASUK: 'Stok Masuk', PENYESUAIAN: 'Penyesuaian', PEMAKAIAN: 'Pemakaian' }[h.changeType]}</td><td className="num">{h.quantity > 0 ? '+' : ''}{h.quantity}</td><td>{h.username || h.reason}</td></tr>)}
             </tbody></table></div>
             : <p className="muted center">Belum ada riwayat perubahan stok.</p>}
 

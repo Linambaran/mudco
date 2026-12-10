@@ -13,6 +13,7 @@ export const MSG = {
   'ERR-VAL-11': 'Jumlah stok tidak valid',
   'ERR-VAL-12': 'Rentang tanggal tidak valid',
   'ERR-VAL-13': 'Jumlah meja harus 1–50',
+  'ERR-VAL-15': 'Resep tidak valid: pilih tiap bahan sekali dan isi takaran lebih dari 0',
   'ERR-VAL-14': 'Kategori masih dipakai menu. Pindahkan menunya ke kategori lain terlebih dahulu',
   'ERR-BIZ-01': 'Pesanan tidak tersedia',
   'ERR-BIZ-02': 'Pesanan ini sudah dikonfirmasi sebelumnya',

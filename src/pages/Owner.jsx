@@ -7,6 +7,8 @@ import {
   deleteMenu,
   getCategories,
   getMenus,
+  getRecipe,
+  getStock,
   getReport,
   getMenuImageUrl,
   saveMenu,
@@ -192,7 +194,12 @@ function MenuForm({ init, onClose }) {
   const [imageFile, setImageFile] = useState(null);
   const [preview, setPreview] = useState('');
   const cats = useLive(getCategories).data ?? [];
+  const ingredients = (useLive(getStock).data?.ingredients ?? []).filter(i => i.isActive);
+  const [recipe, setRecipe] = useState(f.id ? undefined : []); // undefined = still loading; saving it then would wipe the recipe
   const [newCat, setNewCat] = useState(false); // true = the owner is typing a brand-new category
+
+  useEffect(() => { if (f.id) getRecipe(f.id).then(setRecipe).catch(e => toast(e.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const setRow = (i, patch) => setRecipe(recipe.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   // Create and clean up the local image preview URL
   useEffect(() => {
@@ -256,7 +263,8 @@ function MenuForm({ init, onClose }) {
         className="list"
         onSubmit={e => {
           e.preventDefault();
-          run(() => saveMenu({ ...f, imageFile }), f.id ? `Menu ${f.name.trim()} diperbarui` : `Menu ${f.name.trim()} ditambahkan`);
+          if (recipe === undefined) return toast('Resep masih dimuat, coba lagi sebentar');
+          run(() => saveMenu({ ...f, imageFile, recipe }), f.id ? `Menu ${f.name.trim()} diperbarui` : `Menu ${f.name.trim()} ditambahkan`);
         }}
       >
         <Field
@@ -326,6 +334,26 @@ function MenuForm({ init, onClose }) {
             value={f.description || ''}
             onChange={set('description')}
           />
+        </Field>
+
+        <Field label="Resep: bahan untuk 1 porsi (opsional)">
+          {recipe === undefined && <small className="muted">Memuat resep…</small>}
+          {(recipe ?? []).map((r, i) => {
+            const unit = ingredients.find(b => b.id === r.ingredientId)?.unit;
+            return (
+              <div key={i} className="row" style={{ gap: 6, marginBottom: 6 }}>
+                <select value={r.ingredientId} onChange={e => setRow(i, { ingredientId: e.target.value })}>
+                  <option value="" disabled>Pilih bahan</option>
+                  {ingredients.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+                <input type="number" min="0" step="any" style={{ width: 90 }} value={r.qty} onChange={e => setRow(i, { qty: e.target.value })} aria-label="Takaran" />
+                <span className="muted">{unit}</span>
+                <button type="button" className="btn ghost sm" aria-label="Hapus bahan" onClick={() => setRecipe(recipe.filter((_, j) => j !== i))}>×</button>
+              </div>
+            );
+          })}
+          <button type="button" className="btn ghost sm" disabled={recipe === undefined} onClick={() => setRecipe([...recipe, { ingredientId: '', qty: '' }])}>+ Bahan</button>
+          <small className="muted">Stok berkurang otomatis tiap pesanan dibuat, dan menu otomatis Habis bila bahan kurang untuk 1 porsi. Kosongkan bila stok menu ini tidak dilacak.</small>
         </Field>
 
         <Field label="Foto Menu (opsional)">
