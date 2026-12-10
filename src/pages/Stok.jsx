@@ -25,7 +25,7 @@ export default function Stok() {
               <tr key={i.id} className={i.isActive ? '' : 'off'}>
                 <td>{i.name}<div className="muted">{i.unit}</div></td>
                 <td className="num">{i.stockQty}</td><td className="num">{i.minStock}</td>
-                <td>{!i.isActive ? <Badge s="GAGAL">Nonaktif</Badge> : i.lowStock ? <Badge s="MENUNGGU">Menipis</Badge> : <Badge s="SELESAI">Aman</Badge>}</td>
+                <td>{!i.isActive ? <Badge s="GAGAL">Nonaktif</Badge> : i.stockQty <= 0 ? <Badge s="GAGAL">Habis</Badge> : i.lowStock ? <Badge s="MENUNGGU">Menipis</Badge> : <Badge s="SELESAI">Aman</Badge>}</td>
                 <td className="num">
                   <button className="btn sm green" disabled={!i.isActive} onClick={() => setStk({ ingredientId: i.id, changeType: 'STOK_MASUK', quantity: '' })}>Stok</button>{' '}
                   <button className="btn sm ghost" onClick={() => setIng(i)}>Ubah</button>

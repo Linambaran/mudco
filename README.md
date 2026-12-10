@@ -13,8 +13,17 @@ A React 19 + Vite application for QR-based cafe ordering and staff operations. T
 
 - Customers open `/order/:tableId`, resolve the table QR, browse the active menu, add items to a cart, submit an order and view its status.
 - Staff sign in through `/login`; role-based screens are provided for cashier, barista and owner.
-- Owners manage menu data, prices, availability, stock and reports.
+- Owners manage menu data, prices, recipes, availability, stock and reports.
 - Menu photos are uploaded to the public Supabase Storage bucket `menu-images`. The database stores the object path in `menu.image_path`; the frontend obtains the public URL with `getPublicUrl()`.
+
+## Recipes, stock and availability
+
+- A menu can have a **recipe**: the ingredients and amounts that **one portion** uses. Owners edit it in the menu form ("Resep"). It is stored in `resep` / `detail_resep` (one active recipe per menu variant) and saved through the RPC `simpan_resep`.
+- When an order is placed, `buat_pesanan` deducts stock for every line (recipe amount × quantity) and logs a `PEMAKAIAN` row in `mutasi_stok`. If any ingredient is short, the whole order is rejected with `ERR-VAL-04` and nothing is deducted.
+- A cancelled order (cashier: `batalkan_pesanan`) or an expired one (unpaid for more than 15 minutes) gives its stock back (`STOK_MASUK`, reason "Pesanan dibatalkan").
+- A menu with a recipe turns **Habis** automatically when any of its ingredients is below the amount one portion needs. It turns **Tersedia** again after a restock, a cancelled/expired order or a recipe edit. Menus without a recipe keep the owner's manual Tersedia/Habis switch (for menus with a recipe the switch is overridden at the next stock change).
+- Stock is never written directly by the browser: quantities change only through `buat_pesanan`, `catat_stok` and the cancel/expiry functions, and the minimum stock through `set_stok_minimum`.
+- Orders created before migration `0007` did not deduct stock, so cancelling them returns nothing.
 
 ## Requirements
 
@@ -57,12 +66,24 @@ A React 19 + Vite application for QR-based cafe ordering and staff operations. T
 
 Apply the SQL files in `supabase/migrations/` in numerical order (or use the migration workflow configured for the repository). Seed data is in `supabase/seed.sql` where applicable.
 
+Migrations after the base schema:
+
+| File | Purpose |
+|---|---|
+| `0005_owner_ingredient_stock.sql` | `set_stok_minimum`; ingredient units limited to `gram`, `ml`, `pcs` |
+| `0006_table_hold_cancel.sql` | `BATAL` status, table hold while an order is unpaid, cashier cancel, 15-minute expiry |
+| `0007_resep_stok_otomatis.sql` | recipes: automatic stock deduction, stock give-back on cancel/expiry, automatic Habis (re-defines `buat_pesanan`, `catat_stok`, `batalkan_pesanan`, `kedaluwarsakan_pesanan`) |
+
+`supabase/cron_batal.sql` is optional: it schedules the expiry job every minute with `pg_cron` (enable the extension first). Without it, expired orders are cancelled the next time their table orders.
+
+`supabase/tests/run.sh` applies the migrations to a local PostgreSQL and runs the behaviour tests (roles, RLS, orders, stock, recipes).
+
 The database uses:
 - `akun` linked to Supabase Auth users through `akun.akun_id = auth.uid()`
 - `role` and `app_role()` for staff role checks
 - `app_outlet()` for the authenticated staff outlet
 - RLS policies for public menu reads, staff-specific reads and owner-managed master data
-- RPC functions for QR resolution and transactional operations, including `cari_meja`, `buat_pesanan`, `lihat_pesanan`, `konfirmasi_pembayaran`, `ubah_status_pesanan` and `catat_stok`
+- RPC functions for QR resolution and transactional operations, including `cari_meja`, `buat_pesanan`, `lihat_pesanan`, `konfirmasi_pembayaran`, `batalkan_pesanan`, `ubah_status_pesanan`, `catat_stok`, `set_stok_minimum` and `simpan_resep`
 - Realtime subscriptions for selected operational tables
 
 ### Menu image setup
@@ -161,6 +182,4 @@ The old `scripts/http-server.mjs`, `scripts/http-check.mjs` and `mudco.postman_c
 
 ## Project Members
 - Linambaran Faradha Qisthas (L0224022)
-- Medina Amry Safarida (L0225038)
 - Rizka Zalikha Putri Istiwantoro (L0225045)
-- Sari Nugraheni Setiasih (L0225048)
