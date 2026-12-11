@@ -471,6 +471,7 @@ async function _saveMenu(m) {
         await removeMenuImage(existingMenu.image_path);
       }
 
+      if (Array.isArray(m.recipe)) await saveRecipe(existingVar.varian_id, m.recipe);
       return;
     }
   }
@@ -521,6 +522,27 @@ async function _saveMenu(m) {
     });
 
   if (ovErr) throw toApiError(ovErr);
+  if (Array.isArray(m.recipe)) await saveRecipe(newVar.varian_id, m.recipe);
+}
+
+// recipe = what ONE portion of a menu uses; stock is deducted from it when an order is placed (migration 0007)
+export async function getRecipe(varianId) {
+  need('manageMenu');
+  const { data, error } = await supabase
+    .from('resep')
+    .select('detail_resep(bahan_id, jumlah_bahan)')
+    .eq('varian_id', varianId)
+    .eq('status_resep', 'AKTIF')
+    .order('nomor_versi', { ascending: false })
+    .limit(1);
+  if (error) throw toApiError(error);
+  return (data?.[0]?.detail_resep || []).map((d) => ({ ingredientId: d.bahan_id, qty: Number(d.jumlah_bahan) }));
+}
+
+async function saveRecipe(varianId, recipe) {
+  const items = recipe.filter((r) => r.ingredientId).map((r) => ({ bahan_id: r.ingredientId, jumlah: Number(r.qty) }));
+  const { error } = await supabase.rpc('simpan_resep', { p_varian_id: varianId, p_items: items });
+  if (error) throw toApiError(error);
 }
 
 async function _setAvailable(id, v) {

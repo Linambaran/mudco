@@ -8,7 +8,7 @@ update auth.users set email = case id when '00000000-0000-0000-0000-00000000000a
 do $$
 declare
   kasir uuid := '00000000-0000-0000-0000-00000000000a'; barista uuid := '00000000-0000-0000-0000-00000000000b'; pemilik uuid := '00000000-0000-0000-0000-00000000000c';
-  kode text; kode2 text; americano uuid; cheese uuid; gudang uuid; susu uuid; r jsonb; r2 jsonb; n int; msg text; oid1 uuid; oid2 uuid;
+  kode text; kode2 text; kode3 text; americano uuid; cheese uuid; gudang uuid; susu uuid; r jsonb; r2 jsonb; n int; msg text; oid1 uuid; oid2 uuid;
   procedure_dummy int;
 begin
   assert (select count(*) from akun) = 3, 'link_staff: 3 akun (idempotent)';
@@ -119,5 +119,57 @@ begin
   execute 'reset role';
   assert (select status_pesanan from pesanan where pesanan_id = (r->>'pesanan_id')::uuid) = 'BATAL', 'expired order is BATAL';
   assert kedaluwarsakan_pesanan() = 0, 'nothing else to expire';
+  -- ===== recipes: stock deduction, give-back, automatic Habis =====
+  select kode_qr into kode3 from meja where nomor_meja = 5;
+  update stok set jumlah_stok = 1000 where bahan_id = susu;                       -- known starting point
+  perform set_config('request.jwt.claim.sub', kasir::text, true); perform set_config('role', 'authenticated', true);
+  begin perform simpan_resep(americano, '[]'); assert false; exception when others then assert sqlerrm like 'ERR-AUTH-04:%', sqlerrm; end; -- only the owner
+  perform set_config('request.jwt.claim.sub', pemilik::text, true);
+  begin perform simpan_resep(americano, jsonb_build_array(jsonb_build_object('bahan_id', susu, 'jumlah', 0))); assert false; exception when others then assert sqlerrm like 'ERR-VAL-15:%', sqlerrm; end;
+  begin perform simpan_resep(americano, jsonb_build_array(jsonb_build_object('bahan_id', susu, 'jumlah', 1), jsonb_build_object('bahan_id', susu, 'jumlah', 2))); assert false; exception when others then assert sqlerrm like 'ERR-VAL-15:%', sqlerrm; end;
+  perform simpan_resep(americano, jsonb_build_array(jsonb_build_object('bahan_id', susu, 'jumlah', 300)));
+  perform simpan_resep(americano, jsonb_build_array(jsonb_build_object('bahan_id', susu, 'jumlah', 300))); -- saving again replaces, never duplicates
+  execute 'reset role';
+  assert (select count(*) from detail_resep dr join resep rs on rs.resep_id = dr.resep_id where rs.varian_id = americano) = 1, 'one recipe line';
+  assert (select status_ketersediaan from outlet_varian_menu where varian_id = americano) = 'TERSEDIA', '1000 >= 300';
+  perform set_config('role', 'anon', true); perform set_config('request.jwt.claim.sub', '', true);
+  r := buat_pesanan(kode3, 'TUNAI', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 2)));      -- uses 600
+  execute 'reset role';
+  assert (select jumlah_stok from stok where bahan_id = susu) = 400, 'stock deducted at order time';
+  assert (select jumlah_mutasi from mutasi_stok where jenis_mutasi = 'PEMAKAIAN' and detail_pesanan_id in (select detail_pesanan_id from detail_pesanan where pesanan_id = (r->>'pesanan_id')::uuid)) = -600, 'PEMAKAIAN row';
+  assert (select status_ketersediaan from outlet_varian_menu where varian_id = americano) = 'TERSEDIA', '400 >= 300 is still one more portion';
+  -- kasir cancels: stock comes back
+  perform set_config('request.jwt.claim.sub', kasir::text, true); perform set_config('role', 'authenticated', true);
+  perform batalkan_pesanan((r->>'pesanan_id')::uuid);
+  execute 'reset role';
+  assert (select jumlah_stok from stok where bahan_id = susu) = 1000, 'cancel gives stock back';
+  -- 3 portions = 900 -> 100 left < 300 -> Habis; the whole order is rejected when stock cannot cover it
+  perform set_config('role', 'anon', true); perform set_config('request.jwt.claim.sub', '', true);
+  begin perform buat_pesanan(kode3, 'TUNAI', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 4))); assert false; exception when others then assert sqlerrm like 'ERR-VAL-04: Stok Americano%', sqlerrm; end;
+  r := buat_pesanan(kode3, 'TUNAI', jsonb_build_array(jsonb_build_object('varian_id', americano, 'jumlah', 3)));
+  execute 'reset role';
+  assert (select jumlah_stok from stok where bahan_id = susu) = 100, '900 used';
+  assert (select count(*) from pesanan where status_pesanan = 'MENUNGGU' and meja_id = (select meja_id from meja where nomor_meja = 5)) = 1, 'rejected order left nothing behind';
+  assert (select status_ketersediaan from outlet_varian_menu where varian_id = americano) = 'HABIS', 'automatic Habis';
+  -- expiry also gives it back and turns the menu Tersedia again
+  update pesanan set waktu_pesanan = now() - interval '20 minutes' where pesanan_id = (r->>'pesanan_id')::uuid;
+  assert kedaluwarsakan_pesanan() >= 1, 'expired';
+  assert (select jumlah_stok from stok where bahan_id = susu) = 1000 and (select status_ketersediaan from outlet_varian_menu where varian_id = americano) = 'TERSEDIA', 'expiry restores stock and Tersedia';
+  -- owner restock fixes Habis
+  update stok set jumlah_stok = 100 where bahan_id = susu; perform sinkron_ketersediaan((select outlet_id from gudang)); assert (select status_ketersediaan from outlet_varian_menu where varian_id = americano) = 'HABIS';
+  perform set_config('request.jwt.claim.sub', pemilik::text, true); perform set_config('role', 'authenticated', true);
+  begin update outlet_varian_menu set status_ketersediaan = 'TERSEDIA' where varian_id = americano; assert false; exception when others then assert sqlerrm like 'ERR-BIZ-06: Menu belum bisa dibuka: stok Susu%', sqlerrm; end; -- 100 < 300: cannot be opened by hand
+  perform catat_stok(gudang, susu, 'STOK_MASUK', 500);
+  execute 'reset role';
+  perform set_config('request.jwt.claim.sub', pemilik::text, true); perform set_config('role', 'authenticated', true);
+  update outlet_varian_menu set status_ketersediaan = 'HABIS' where varian_id = americano;     -- closing by hand is always allowed
+  update outlet_varian_menu set status_ketersediaan = 'TERSEDIA' where varian_id = americano;  -- 600 >= 300: opening is allowed again
+  update outlet_varian_menu set harga_jual = harga_jual where varian_id = americano;            -- unrelated edits are untouched
+  execute 'reset role';
+  assert (select status_ketersediaan from outlet_varian_menu where varian_id = americano) = 'TERSEDIA', 'restock turns Tersedia';
+  -- removing the recipe returns the menu to manual control
+  perform set_config('request.jwt.claim.sub', pemilik::text, true); perform set_config('role', 'authenticated', true);
+  perform simpan_resep(americano, '[]');
+  execute 'reset role';
   raise notice 'ALL CHECKS PASSED';
 end $$;
