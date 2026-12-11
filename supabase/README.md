@@ -7,19 +7,26 @@ Skema ini dihasilkan langsung dari **Daftar Entitas Per Modul** (65 entitas, 9 m
 |---|---|
 | `migrations/0001_schema.sql` | 65 tabel, 99 foreign key, index di setiap FK |
 | `migrations/0002_security_and_rpc.sql` | RLS per role, fungsi `cari_meja`, `buat_pesanan`, `lihat_pesanan`, `konfirmasi_pembayaran`, `ubah_status_pesanan`, `catat_stok`, view `v_stok_menipis`, Realtime |
+| `migrations/0003_realtime_more_tables.sql`, `0004_barista_read_payment.sql` | Realtime untuk tabel tambahan, barista boleh membaca pembayaran |
+| `migrations/0005_owner_ingredient_stock.sql` | `set_stok_minimum` (pemilik tidak menulis `stok` langsung); `satuan_dasar` hanya `gram`, `ml`, `pcs` |
+| `migrations/0006_table_hold_cancel.sql` | status `BATAL`, meja tertahan selama pesanannya belum dibayar, `batalkan_pesanan` (kasir), kedaluwarsa 15 menit |
+| `migrations/0007_resep_stok_otomatis.sql` | resep per menu (`simpan_resep`): stok berkurang otomatis saat pesanan dibuat, kembali saat dibatalkan/kedaluwarsa, menu otomatis **Habis** bila bahan kurang untuk 1 porsi |
+| `migrations/0008_jaga_ketersediaan.sql` | trigger: menu yang punya resep tidak bisa diset **Tersedia** manual selama ada bahan yang kurang untuk 1 porsi (`ERR-BIZ-06`); set Habis selalu boleh |
+| `cron_batal.sql` | opsional: jadwal `pg_cron` tiap menit untuk membatalkan pesanan kedaluwarsa (aktifkan ekstensi pg_cron dulu) |
 | `seed.sql` | 1 cafe, 1 outlet, 10 meja (kode QR acak), 12 menu, 5 bahan baku, 3 role |
 | `link_staff.sql` | menghubungkan 3 user Supabase Auth ke tabel `akun` |
 | `pemilik_up_image.sql` | logic up image untuk pemilik di Supabase Storage > Buckets > menu-images |
 | `tests/` | `./supabase/tests/run.sh` menguji role, RLS, alur pesanan, stok di Postgres lokal |
 
 ## Cara memasang
-1. Supabase Dashboard > **SQL Editor**: jalankan `0001_schema.sql`, `0002_security_and_rpc.sql`, lalu `seed.sql` (berurutan). Atau `supabase db push`.
+1. Supabase Dashboard > **SQL Editor**: jalankan `0001_schema.sql` sampai `0008_jaga_ketersediaan.sql` secara berurutan, lalu `seed.sql`. Atau `supabase db push`.
 2. **Authentication > Users > Add user** (centang *Auto Confirm User*): `kasir@mudco.local` / `kasir1234`, `barista@mudco.local` / `barista1234`, `pemilik@mudco.local` / `pemilik1234`. Lalu jalankan `link_staff.sql`.
 3. Kode QR tiap meja: `select nomor_meja, kode_qr from meja order by nomor_meja;` (QR mencetak `https://DOMAIN/order/<kode_qr>`).
 4. Image Upload untuk Pemilik: jalankan `pemilik_up_image.sql`.
 
 ## Cara kerja
 - Browser **tidak pernah menulis** ke `pesanan`, `pembayaran`, `stok`. Semua lewat fungsi yang memeriksa role, memvalidasi input, menghitung harga di server (AC-06) dan melempar kode error FSD (`ERR-VAL-04: Menu ... sedang habis`).
+- **Resep dan stok** (0007): `resep`/`detail_resep` menyimpan bahan per 1 porsi. `buat_pesanan` mengurangi stok per baris pesanan (jumlah bahan × jumlah porsi) dan mencatat `PEMAKAIAN` di `mutasi_stok`; bila ada bahan kurang, seluruh pesanan ditolak (`ERR-VAL-04`). Pesanan `BATAL` (kasir atau kedaluwarsa) mengembalikan stoknya. `outlet_varian_menu.status_ketersediaan` untuk menu yang punya resep dihitung otomatis dari stok; menu tanpa resep tetap diatur manual.
 - Pembeli (anon) hanya boleh membaca katalog menu dan memanggil 3 fungsi. Tabel `meja` tidak publik, jadi kode QR tidak bisa ditebak.
 - Staf login lewat Supabase Auth. `akun.akun_id` = `auth.users.id`; role dibaca dari tabel `role` (`KASIR`, `BARISTA`, `PEMILIK`).
 - Realtime aktif untuk `pesanan`, `detail_pesanan`, `pembayaran`, `stok`, `notifikasi`; RLS tetap berlaku, jadi barista hanya menerima pesanan yang sudah dibayar.

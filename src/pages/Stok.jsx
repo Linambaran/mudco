@@ -25,7 +25,7 @@ export default function Stok() {
               <tr key={i.id} className={i.isActive ? '' : 'off'}>
                 <td>{i.name}<div className="muted">{i.unit}</div></td>
                 <td className="num">{i.stockQty}</td><td className="num">{i.minStock}</td>
-                <td>{!i.isActive ? <Badge s="GAGAL">Nonaktif</Badge> : i.lowStock ? <Badge s="MENUNGGU">Menipis</Badge> : <Badge s="SELESAI">Aman</Badge>}</td>
+                <td>{!i.isActive ? <Badge s="GAGAL">Nonaktif</Badge> : i.stockQty <= 0 ? <Badge s="GAGAL">Habis</Badge> : i.lowStock ? <Badge s="MENUNGGU">Menipis</Badge> : <Badge s="SELESAI">Aman</Badge>}</td>
                 <td className="num">
                   <button className="btn sm green" disabled={!i.isActive} onClick={() => setStk({ ingredientId: i.id, changeType: 'STOK_MASUK', quantity: '' })}>Stok</button>{' '}
                   <button className="btn sm ghost" onClick={() => setIng(i)}>Ubah</button>
@@ -40,7 +40,7 @@ export default function Stok() {
           </div>
           {hist.length
             ? <div className="scroll"><table className="tbl"><thead><tr><th>Waktu</th><th>Bahan</th><th>Jenis</th><th className="num">Jumlah</th><th>Oleh</th></tr></thead><tbody>
-              {hist.map(h => <tr key={h.id}><td>{dt(h.createdAt)}</td><td>{h.name}</td><td>{h.changeType === 'STOK_MASUK' ? 'Stok Masuk' : 'Penyesuaian'}</td><td className="num">{h.quantity > 0 ? '+' : ''}{h.quantity}</td><td>{h.username}</td></tr>)}
+              {hist.map(h => <tr key={h.id}><td>{dt(h.createdAt)}</td><td>{h.name}</td><td>{{ STOK_MASUK: 'Stok Masuk', PENYESUAIAN: 'Penyesuaian', PEMAKAIAN: 'Pemakaian' }[h.changeType]}</td><td className="num">{h.quantity > 0 ? '+' : ''}{h.quantity}</td><td>{h.username || h.reason}</td></tr>)}
             </tbody></table></div>
             : <p className="muted center">Belum ada riwayat perubahan stok.</p>}
 
